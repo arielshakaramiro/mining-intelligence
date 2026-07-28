@@ -6,3 +6,5 @@ langchain-google-genai==1.0.1
 langchain-community==0.0.29
 SQLAlchemy==2.0.29
 PyYAML==6.0.2
+# Library baru untuk Fase 3 (Ollama/Local LLM support)
+langchain-experimental==0.0.55

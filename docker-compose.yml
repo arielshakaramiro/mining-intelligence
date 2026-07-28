@@ -42,6 +42,30 @@ services:
       - "8100:8100"
     depends_on:
       - api
+      - ollama
     volumes:
       - ./data/db:/app/db:ro   # read-only mount — guardrail level filesystem
     env_file: .env
+
+  # Local LLM Server (Fase 3: Offline-First Sungguhan).
+  # Hanya jalan bersama profile "bi".
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["bi"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    # Menarik model (mis. mistral) secara otomatis ketika container pertama jalan
+    entrypoint: >
+      /bin/sh -c "
+        ollama serve &
+        sleep 5;
+        echo 'Memeriksa/menarik model Ollama...';
+        ollama pull mistral;
+        wait
+      "
+
+volumes:
+  ollama-data:
+

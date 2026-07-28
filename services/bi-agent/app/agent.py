@@ -14,13 +14,15 @@ from typing import Any
 from langchain.agents import create_sql_agent
 from langchain.agents.agent_types import AgentType
 from langchain_community.utilities.sql_database import SQLDatabase
+from langchain_community.chat_models import ChatOllama
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 # Tabel yang boleh diakses agent (whitelist guardrail).
 INCLUDE_TABLES = ["events", "violations", "phases", "cycles", "units"]
 
-# Model default. Bisa dioverride via env BI_AGENT_MODEL.
-DEFAULT_MODEL = "gemini-1.5-flash"
+# Model default Cloud dan Local
+DEFAULT_CLOUD_MODEL = "gemini-1.5-flash"
+DEFAULT_LOCAL_MODEL = "llama3" # ringan dan sangat bagus dalam code/sql reasoning
 
 # Instruksi guardrail yang ditempel ke tiap pertanyaan. Tanpa system prompt kustom,
 # create_sql_agent memakai prefix default LangChain; teks ini menambahkan aturan
@@ -55,16 +57,29 @@ def build_readonly_db(db_path: str | None = None) -> SQLDatabase:
     )
 
 
-def build_llm(api_key: str | None = None) -> ChatGoogleGenerativeAI | None:
-    """Bangun LLM Gemini. Return None jika API key tidak tersedia."""
+def build_llm(api_key: str | None = None) -> Any:
+    """Bangun LLM (Ollama lokal atau Gemini API). Return None jika tak ada koneksi."""
+
+    # Mode Local-First: Prioritaskan Ollama jika flag USE_LOCAL_LLM ada.
+    use_local = os.environ.get("USE_LOCAL_LLM", "false").lower() in ("true", "1", "yes")
+
+    if use_local:
+        model_name = os.environ.get("BI_AGENT_MODEL", DEFAULT_LOCAL_MODEL)
+        ollama_base_url = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
+        print(f"Menggunakan Local LLM (Ollama) dengan model: {model_name} di {ollama_base_url}")
+        return ChatOllama(model=model_name, base_url=ollama_base_url, temperature=0.0)
+
+    # Fallback ke Cloud LLM (Gemini) jika API key tersedia
     key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")
-    if not key:
-        return None
-    model = os.environ.get("BI_AGENT_MODEL", DEFAULT_MODEL)
-    return ChatGoogleGenerativeAI(model=model, google_api_key=key, temperature=0.0)
+    if key:
+        model_name = os.environ.get("BI_AGENT_MODEL", DEFAULT_CLOUD_MODEL)
+        print(f"Menggunakan Cloud LLM (Gemini) dengan model: {model_name}")
+        return ChatGoogleGenerativeAI(model=model_name, google_api_key=key, temperature=0.0)
+
+    return None
 
 
-def build_agent(db: SQLDatabase, llm: ChatGoogleGenerativeAI) -> Any:
+def build_agent(db: SQLDatabase, llm: Any) -> Any:
     """Bangun SQL agent executor (return_intermediate_steps agar SQL asli terlacak)."""
     return create_sql_agent(
         llm=llm,

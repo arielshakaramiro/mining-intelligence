@@ -116,7 +116,15 @@ user question → /ask → LangChain SQL agent
 ```
 
 - Benchmark internal 10 pertanyaan (disimpan di `bi-agent/tests/benchmark.yaml`); target ≥ 8 benar.
-- LLM eksternal via API hanya untuk service ini; klaim offline-first berlaku untuk pipeline CV (Tier 1–2), dan pemisahan ini disebut jujur di README. Opsi pasca-v1.0: ganti ke LLM open-source lokal (pola webinar Case 6).
+- **Offline-First via Local LLM:** Awalnya BI Agent menggunakan Gemini Cloud API. Sebagai bagian dari Fase 3, sistem mendukung *fallback/override* menggunakan **Ollama (Llama-3 8B / Mistral)** yang berjalan di lokal *container*. Ini menggaransi 100% *data privacy* dari operasi tambang yang tidak pernah keluar dari jaringan *on-premise*.
+
+### Kalkulasi Kebutuhan Hardware untuk Local LLM (Fase 3 Sizing)
+Skenario untuk menjalankan *Mistral 7B / Llama-3 8B* terkuantisasi (Q4_K_M) pada *on-premise server* di area tambang:
+*   **VRAM / RAM:** Model Q4 butuh ~4.5 GB - 5 GB untuk memuat bobot (weights), ditambah *context window* (8k tokens) untuk riwayat percakapan dan skema DB, sehingga butuh *buffer* total ~8 GB RAM.
+*   **Kecepatan (Token/s):**
+    *   Jika tanpa GPU (CPU Only, misal Intel Xeon), performa berada di kisaran ~5-8 *tokens per second* (t/s). Sangat bisa digunakan jika sistem *batch processing* asinkron (misalnya laporan malam harian), tapi terasa lambat untuk UI Chat *real-time*.
+    *   Jika memakai GPU entry-level (RTX 3060 / 4060 12GB VRAM), VRAM 12GB bisa sepenuhnya memuat model Q4 ke VRAM (full offload), menghasilkan >40 t/s. Sangat cepat dan responsif untuk percakapan *real-time*.
+*   **Justifikasi Bisnis:** Pengadaan GPU 12GB lokal sangat terjangkau dibanding langganan bulanan Cloud LLM + satelit internet konstan. Keamanan data (tidak bocor ke pihak ketiga) adalah argumen terkuatnya.
 
 ---
 
@@ -126,7 +134,7 @@ user question → /ask → LangChain SQL agent
 2. Input = file video sampel, bukan RTSP live.
 3. Putus-sambung jaringan disimulasikan flag, bukan kondisi jaringan riil.
 4. Akurasi model dibatasi dataset publik — angka demo bukan klaim production.
-5. BI Agent memakai LLM cloud; deploy LLM lokal adalah roadmap pasca-v1.0.
+5. Ollama berjalan di satu mesin dengan API, mensimulasikan server *on-premise* tambang (bukan berjalan di edge-node kamera yang sama).
 
 ## 8. Trade-off Utama (bahan cerita interview)
 

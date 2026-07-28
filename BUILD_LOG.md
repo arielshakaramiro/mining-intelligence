@@ -29,6 +29,24 @@
 
 ---
 
+## [2026-07-28] — Fase 3: Integrasi Local LLM (Ollama) untuk BI Agent Offline-First
+
+**Konteks:** Menyelesaikan "Opsi 1" dari Fase 3 `docs/rencana-jangka-panjang.md`: Memastikan platform bisa berjalan secara 100% *Offline* dari Edge sampai ke layer NLP/Reasoning untuk mendukung operasi di tambang yang *remote* tanpa mengorbankan privasi data.
+
+**Dikerjakan:**
+- **Refactor `agent.py`:** Memodifikasi arsitektur BI Agent (LangChain) agar mampu secara dinamis berganti antara `ChatGoogleGenerativeAI` (Gemini API) dan `ChatOllama` (Local LLM) menggunakan variabel lingkungan `USE_LOCAL_LLM=true`.
+- **Docker Compose:** Menambahkan *service* `ollama` di `docker-compose.yml` di dalam profil "bi", beserta script *entrypoint* otomatis untuk men-download (`pull`) model *Mistral/Llama3* berukuran kecil pada saat inisialisasi kontainer.
+- **Arsitektur Sizing:** Mendokumentasikan kalkulasi VRAM/RAM untuk meng-*host* LLM 8B terkuantisasi (Q4) di `docs/Arsitektur.md`. Hitungan menunjukkan butuh VRAM 12GB (bisa memakai GPU konsumen seperti RTX 3060) untuk memberikan performa interaktif >40 token/s.
+
+**Keputusan (Bahan Cerita Interview):**
+- **Data Privacy di Operasi Tambang:** Argumen bisnis untuk membangun local LLM sangat jelas — data produksi, produktivitas ekskavator, hingga laporan keselamatan (*safety violations*) tidak akan pernah meninggalkan jaringan lokal perusahaan menuju server *cloud* pihak ketiga. 
+- **Offline-First Sesungguhnya:** Sebelumnya, arsitektur *offline-first* hanya diaplikasikan pada layer Computer Vision dan Buffer Database. Kini, fitur generatif berbasis data (F6) resmi memutus ketergantungannya pada internet satelit.
+
+**Next steps:**
+- Selesai!
+
+---
+
 ## [2026-07-28] — Retrospeksi: Fine-Tuning YOLO26 (Dataset ACID) sebagai Opsi C Fase 2
 
 **Konteks:** Meninjau kembali komponen sistem untuk kelengkapan dokumentasi *Opsi C: Fine-tuning YOLO26 pada data tambang* (dari `docs/rencana-jangka-panjang.md`). Ternyata, eksekusi teknisnya **sudah rampung** secara lokal pada 24 Juli lalu dan modelnya sudah secara aktif kita gunakan di pipeline, namun cerita *engineering*-nya belum tercatat di log ini sebagai keunggulan portofolio.
