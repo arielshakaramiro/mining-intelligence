@@ -579,3 +579,66 @@ Now, site managers can ask questions like *"Which excavator unit was idle the lo
 Check out the demo showing it working with my laptop's Wi-Fi completely turned off! 👇
 
 #OfflineFirst #LocalLLM #Ollama #LangChain #DataPrivacy #GenerativeAI #MineTrackAI
+
+---
+
+## 🚀 Postingan Penutup: Over-engineering vs Praktikalitas (Skalabilitas Database di Edge)
+
+### 💡 Cara Pembuatan Aset Visual & Instruksi Demo
+Aset yang dibutuhkan adalah sebuah **diagram perbandingan arsitektur sederhana** (Bisa digambar menggunakan Excalidraw atau fitur *Shapes* bawaan presentasi).
+1. **Diagram Kiri (PostgreSQL):** Gambar kotak "Kamera Edge" menuju server dengan tumpukan kotak "API", "Docker", "PostgreSQL Container", "Volume Mount", dengan label di bawahnya: "Berat, Rawan Rusak di Lapangan".
+2. **Diagram Kanan (Optimized SQLite):** Gambar kotak "Kamera Edge" menuju server dengan tumpukan "API + SQLite (WAL Mode)", dengan label "Zero-Config, Single File, Kencang".
+3. *(Opsional)* Screenshot blok kode dari `services/api/app/database.py` yang memperlihatkan sintaks `PRAGMA journal_mode=WAL;` dan `PRAGMA synchronous=NORMAL;`.
+4. Upload gambar-gambar tersebut secara *Carousel* di LinkedIn.
+
+### Versi Bahasa Indonesia
+**Judul:** Kapan TIDAK menggunakan PostgreSQL? (Pelajaran Skalabilitas Edge AI)
+**Caption:**
+Hari ini saya merampungkan tahap akhir proyek MineTrack AI. 
+Saat platform sudah bisa mendeteksi fase ekskavator, melacak pelanggaran APD, hingga menjawab via *Local LLM*, ada satu masalah infrastruktur tersisa: **Database Concurrency**.
+
+Awalnya saya menggunakan SQLite karena ini adalah MVP. Namun, ketika beberapa kamera CCTV di area tambang mencoba melakukan *sync event* secara bersamaan, muncul error klasik: `database is locked`.
+
+Insting pertama saya sebagai *Engineer* adalah: *"Oke, saatnya migrasi ke PostgreSQL dan merombak backend ke SQLAlchemy."*
+
+Tapi tunggu. MineTrack AI dirancang berjalan di *Edge Server* (lokasi remote). Mendeploy PostgreSQL berarti menambah satu container lagi, mengurus konfigurasi jaringan lokal, manajemen *volume*, dan menuntut staf IT di lapangan jika terjadi *crash*. Ini membunuh filosofi **Zero-Config**.
+
+Jadi, saya mengambil pendekatan yang lebih cerdas: **Mendorong SQLite ke batas maksimalnya.**
+Hanya dengan 4 baris kode SQL, saya mengaktifkan **WAL (Write-Ahead Logging) Mode**:
+- `PRAGMA journal_mode=WAL;`
+- `PRAGMA synchronous=NORMAL;`
+
+Hasilnya? Proses baca (oleh *Dashboard* / *BI Agent*) dan proses tulis (dari banyak *Edge Device*) kini terjadi secara paralel tanpa saling mengunci. Saya mendapat performa *High-Concurrency* ala PostgreSQL, tapi datanya tetap berupa satu file `.db` yang bisa di-*backup* hanya dengan *copy-paste* oleh staf mana pun.
+
+Mengetahui teknologi apa yang paling canggih itu penting. Tapi mengetahui kapan **tidak** menggunakannya demi kepraktisan bisnis adalah seni dari *Engineering* itu sendiri.
+
+Dengan ini, MineTrack AI v1.0 resmi selesai! 🎉
+Cek detail keputusannya di diagram yang saya sertakan.
+
+#SoftwareEngineering #EdgeAI #Database #SQLite #PostgreSQL #SystemArchitecture #TechDebt
+
+### English Version
+**Title:** When NOT to use PostgreSQL? (A lesson in Edge AI Scalability)
+**Caption:**
+Today, I wrapped up the final stage of my MineTrack AI project.
+Once the platform was detecting excavator phases, tracking PPE violations, and answering queries via a *Local LLM*, I faced one last infrastructure hurdle: **Database Concurrency**.
+
+I initially built the MVP on SQLite. But when multiple CCTV edge nodes attempted to sync event data simultaneously, the classic `database is locked` error appeared.
+
+My first instinct as an Engineer was: *"Alright, time to migrate to PostgreSQL and rewrite the backend using SQLAlchemy."*
+
+But wait. MineTrack AI is designed for *Edge Servers* in remote mining locations. Deploying PostgreSQL means adding another container, managing local networking, volume states, and requiring on-site IT staff if a crash occurs. It kills the **Zero-Config** philosophy.
+
+So, I took a smarter approach: **Pushing SQLite to its absolute limits.**
+With just 4 lines of SQL, I enabled **WAL (Write-Ahead Logging) Mode**:
+- `PRAGMA journal_mode=WAL;`
+- `PRAGMA synchronous=NORMAL;`
+
+The result? Read operations (Dashboard / BI Agent) and write operations (multiple Edge Devices) now happen in parallel without locking each other out. I achieved PostgreSQL-like *High-Concurrency* performance, but the data remains a single `.db` file that any staff member can back up just by hitting *copy-paste*.
+
+Knowing the most advanced technology is important. But knowing when **not** to use it for the sake of business practicality is the true art of Engineering.
+
+With this, MineTrack AI v1.0 is officially complete! 🎉
+Check out the architectural decision in the attached diagrams.
+
+#SoftwareEngineering #EdgeAI #Database #SQLite #PostgreSQL #SystemArchitecture #TechDebt
