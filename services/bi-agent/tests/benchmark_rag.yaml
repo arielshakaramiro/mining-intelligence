@@ -1,0 +1,19 @@
+# Benchmark khusus untuk menguji Hybrid Agent (SQL + RAG) — Fase 5
+# Evaluasi ini memastikan agen mampu membedakan jenis pertanyaan dan menarik 
+# data yang relevan dari Tool yang benar, bahkan menggabungkannya.
+
+questions:
+  - id: 101
+    category: "sop_rag"
+    question: "Apa saja komponen APD standar yang wajib dipakai pekerja?"
+    expected_value: "Rompi Reflektif" # atau "Kacamata", dll yang membuktikan dokumen diambil
+    
+  - id: 102
+    category: "sop_rag"
+    question: "Berapa lama batas waktu maksimal kendaraan boleh berada dalam kondisi idle berturut-turut?"
+    expected_value: "5 menit"
+
+  - id: 103
+    category: "hybrid_reasoning"
+    question: "Apa sanksi untuk pelanggaran pertama tidak memakai APD?"
+    expected_value: "Teguran lisan"

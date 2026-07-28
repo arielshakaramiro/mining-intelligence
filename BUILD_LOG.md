@@ -29,6 +29,25 @@
 
 ---
 
+## [2026-07-28] — Fase 5: Evolusi ke Hybrid Agent (SQL + RAG)
+
+**Konteks:** Menambah kapabilitas Agent GenAI yang sebelumnya hanya bisa melakukan kueri basis data tabular menjadi sistem komprehensif Multi-Tool yang bisa membaca aturan tekstual (Unstructured Data).
+
+**Dikerjakan:**
+- **Vector Database Offline:** Mengubah aturan operasional dan KPI tambang ke dokumen teks (`data/docs/sop_keselamatan.txt`). Menggunakan pustaka `sentence-transformers` dan `faiss-cpu` untuk meng-ingest dokumen tersebut menjadi Vector Database secara lokal.
+- **RAG Tool LangChain:** Membungkus *retriever* FAISS ke dalam objek `Tool` dengan *description* yang detail agar agen LLM tahu kapan harus menggunakannya.
+- **Multi-Tool ReAct Agent:** Meng-upgrade `agent.py` dari `create_sql_agent` menjadi agen `ZERO_SHOT_REACT_DESCRIPTION` mandiri yang dibekali 2 senjata: *SQLDatabaseToolkit* dan *SOP_Retriever*. Sistem sekarang bisa "berpikir" alat mana yang sesuai untuk menjawab pertanyaan user.
+- **Hybrid Benchmark:** Menambahkan pengujian khusus (`services/bi-agent/tests/benchmark_rag.yaml`) untuk memastikan perutean logika model tidak tumpang tindih.
+
+**Keputusan (Bahan Cerita Interview):**
+- **Mengapa Pendekatan Hybrid Agent Sangat Bernilai?** Di dunia nyata industri B2B, eksekutif tidak hanya butuh mengetahui "berapa total downtime" (SQL), namun juga butuh konteks "bagaimana tindakan disipliner SOP-nya" (RAG). Mengkombinasikan dua dunia ini ke dalam satu prompt chat adalah kompetensi GenAI yang saat ini paling banyak diincar oleh perusahaan global.
+- **Offline First Tetap Dijaga:** RAG yang diimplementasikan menggunakan FAISS dan HuggingFace Embeddings `all-MiniLM-L6-v2` berjalan sepenuhnya lokal di *host server*, memastikan *compliance* MineTrack AI untuk beroperasi *on-premise* tidak ternoda.
+
+**Next steps:**
+- Selesai!
+
+---
+
 ## [2026-07-28] — Skalabilitas Database: Optimasi SQLite WAL Mode (Opsi Terakhir Fase 4)
 
 **Konteks:** Fase 4 berfokus pada skala dan produksi. Salah satu target adalah memungkinkan API Tier 2 menghandle lonjakan event (seperti jika Edge Device mensinkronisasi data dalam batch besar).

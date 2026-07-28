@@ -1,113 +1,138 @@
-"""Factory & runner untuk BI Agent — dipakai bersama oleh API (`main.py`) dan
-harness evaluasi (`eval/run_benchmark.py`), agar tidak ada duplikasi setup.
+"""Factory & runner untuk Hybrid BI Agent (SQL + RAG) — Fase 5 GenAI Multi-Agent.
 
 Guardrail WAJIB (CLAUDE.md §4):
-  - koneksi SQLite mode=ro (read-only di level koneksi URI)
-  - whitelist tabel: events, violations, phases, cycles, units
-  - LIMIT dipaksa lewat top_k pada agent
+  - koneksi SQLite mode=ro (read-only)
   - data kosong -> jawab "data tidak tersedia", DILARANG mengekstrapolasi/mengarang
+  - Hybrid Agent bisa menjawab: 
+    1) Query SQL (Berapa idle time?) via SQLDatabaseToolkit
+    2) Query Aturan (Apa sanksi SOP tidak pakai helm?) via VectorDB Retriever
 """
 import os
 import pathlib
 from typing import Any
 
-from langchain.agents import create_sql_agent
-from langchain.agents.agent_types import AgentType
-from langchain_community.utilities.sql_database import SQLDatabase
+from langchain.agents import AgentType, initialize_agent
+from langchain.tools import Tool
+from langchain_community.agent_toolkits import SQLDatabaseToolkit
 from langchain_community.chat_models import ChatOllama
+from langchain_community.embeddings import HuggingFaceEmbeddings
+from langchain_community.utilities.sql_database import SQLDatabase
+from langchain_community.vectorstores import FAISS
 from langchain_google_genai import ChatGoogleGenerativeAI
 
-# Tabel yang boleh diakses agent (whitelist guardrail).
 INCLUDE_TABLES = ["events", "violations", "phases", "cycles", "units"]
-
-# Model default Cloud dan Local
 DEFAULT_CLOUD_MODEL = "gemini-1.5-flash"
-DEFAULT_LOCAL_MODEL = "llama3" # ringan dan sangat bagus dalam code/sql reasoning
+DEFAULT_LOCAL_MODEL = "mistral"
 
-# Instruksi guardrail yang ditempel ke tiap pertanyaan. Tanpa system prompt kustom,
-# create_sql_agent memakai prefix default LangChain; teks ini menambahkan aturan
-# anti-fabrikasi & penolakan out-of-scope (PRD F6 AC-2).
 GUARDRAIL_PREAMBLE = (
-    "Kamu adalah asisten analisis data untuk operasi pertambangan (MineTrack AI). "
-    "Jawab HANYA berdasarkan data dari database SQLite yang tersedia. "
-    "Jika data tidak ada atau query tidak mengembalikan baris, jawab persis "
-    "'data tidak tersedia' — JANGAN mengarang atau mengekstrapolasi angka. "
-    "Jika pertanyaan di luar cakupan data operasi tambang (mis. politik, cuaca, "
-    "pengetahuan umum), tolak dengan sopan dan katakan pertanyaan itu di luar "
-    "cakupan data MineTrack AI. Jawab ringkas dan sertakan angka dari data."
+    "Kamu adalah asisten analisis data dan kebijakan untuk operasi tambang MineTrack AI. "
+    "Kamu memiliki DUA jenis alat/tools utama:\n"
+    "1. SQL Database: Gunakan alat ini JIKA DAN HANYA JIKA pertanyaan membutuhkan data kuantitatif, "
+    "angka agregasi, atau perhitungan metrik dari database (misal: jumlah pelanggaran, durasi idle). "
+    "Jika alat SQL tidak mengembalikan hasil, jawab 'data tidak tersedia'. JANGAN mengarang angka.\n"
+    "2. SOP/Aturan Retriever: Gunakan alat ini JIKA pertanyaan menanyakan aturan, pedoman, "
+    "kebijakan, batasan durasi, atau sanksi operasional perusahaan. "
+    "Jika kedua alat tidak memiliki jawaban (contoh: pengetahuan umum di luar tambang), tolak pertanyaan dengan sopan. "
+    "Jawablah dengan ringkas dan profesional."
 )
 
 
 def resolve_db_path() -> str:
-    """Path DB dari env DB_PATH atau fallback ke data/db/minetrack.db repo."""
     base_dir = pathlib.Path(__file__).parent.parent.parent.parent
     default_db_path = str(base_dir / "data" / "db" / "minetrack.db")
     return os.environ.get("DB_PATH", default_db_path)
 
 
 def build_readonly_db(db_path: str | None = None) -> SQLDatabase:
-    """Bangun SQLDatabase read-only dengan whitelist tabel."""
     path = db_path or resolve_db_path()
-    # URI read-only: perubahan/tulis ditolak di level driver SQLite.
     uri_path = f"sqlite:///file:{path}?mode=ro&uri=true"
     return SQLDatabase.from_uri(
         uri_path,
         include_tables=INCLUDE_TABLES,
-        sample_rows_in_table_info=3,  # contoh baris untuk konteks format ke LLM
+        sample_rows_in_table_info=3,
     )
 
 
 def build_llm(api_key: str | None = None) -> Any:
-    """Bangun LLM (Ollama lokal atau Gemini API). Return None jika tak ada koneksi."""
-
-    # Mode Local-First: Prioritaskan Ollama jika flag USE_LOCAL_LLM ada.
     use_local = os.environ.get("USE_LOCAL_LLM", "false").lower() in ("true", "1", "yes")
 
     if use_local:
         model_name = os.environ.get("BI_AGENT_MODEL", DEFAULT_LOCAL_MODEL)
         ollama_base_url = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
-        print(f"Menggunakan Local LLM (Ollama) dengan model: {model_name} di {ollama_base_url}")
         return ChatOllama(model=model_name, base_url=ollama_base_url, temperature=0.0)
 
-    # Fallback ke Cloud LLM (Gemini) jika API key tersedia
     key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")
     if key:
         model_name = os.environ.get("BI_AGENT_MODEL", DEFAULT_CLOUD_MODEL)
-        print(f"Menggunakan Cloud LLM (Gemini) dengan model: {model_name}")
         return ChatGoogleGenerativeAI(model=model_name, google_api_key=key, temperature=0.0)
 
     return None
 
 
+def build_rag_tool() -> Tool | None:
+    """Bangun tool Pencarian Dokumen SOP via FAISS VectorDB lokal."""
+    base_dir = pathlib.Path(__file__).parent.parent.parent.parent
+    db_dir = base_dir / "data" / "faiss_index"
+
+    if not os.path.exists(db_dir):
+        print("Peringatan: VectorDB FAISS tidak ditemukan. Jalankan 'ingest_docs.py' dulu. Fitur RAG dinonaktifkan.")
+        return None
+
+    try:
+        embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+        vectorstore = FAISS.load_local(str(db_dir), embeddings, allow_dangerous_deserialization=True)
+        retriever = vectorstore.as_retriever(search_kwargs={"k": 2})
+        
+        def query_sop(query: str) -> str:
+            docs = retriever.get_relevant_documents(query)
+            if not docs:
+                return "Tidak ada dokumen panduan yang sesuai dengan pertanyaan ini."
+            return "\n\n".join([d.page_content for d in docs])
+
+        return Tool(
+            name="SOP_Retriever",
+            func=query_sop,
+            description="Berguna untuk mencari aturan operasional, kebijakan, sanksi, batas waktu, dan SOP keselamatan perusahaan tambang. Inputkan kata kunci pencariannya."
+        )
+    except Exception as e:
+        print(f"Gagal memuat RAG Tool: {e}")
+        return None
+
+
 def build_agent(db: SQLDatabase, llm: Any) -> Any:
-    """Bangun SQL agent executor (return_intermediate_steps agar SQL asli terlacak)."""
-    return create_sql_agent(
+    """Bangun Hybrid Agent (SQL Toolkit + RAG Tool)."""
+    # 1. SQL Toolkit
+    sql_toolkit = SQLDatabaseToolkit(db=db, llm=llm)
+    tools = sql_toolkit.get_tools()
+
+    # 2. RAG Tool
+    rag_tool = build_rag_tool()
+    if rag_tool:
+        tools.append(rag_tool)
+
+    # 3. Hybrid ReAct Agent
+    return initialize_agent(
+        tools=tools,
         llm=llm,
-        db=db,
-        agent_type=AgentType.ZERO_SHOT_REACT_DESCRIPTION,
+        agent=AgentType.ZERO_SHOT_REACT_DESCRIPTION,
         verbose=False,
-        top_k=50,  # guardrail LIMIT baris
+        max_iterations=10,
         handle_parsing_errors=True,
-        agent_executor_kwargs={"return_intermediate_steps": True},
+        return_intermediate_steps=True
     )
 
 
 def wrap_question(question: str) -> str:
-    """Bungkus pertanyaan user dengan preamble guardrail."""
     return f"{GUARDRAIL_PREAMBLE}\n\nPertanyaan: {question}"
 
 
 def extract_last_sql(result: dict[str, Any]) -> str | None:
-    """Ambil query SQL terakhir yang benar-benar dijalankan agent dari
-    intermediate_steps. Return None jika tidak ada (jangan pernah mengarang).
-    """
     steps = result.get("intermediate_steps") or []
     last_sql: str | None = None
     for action, _observation in steps:
         tool = getattr(action, "tool", "") or ""
         tool_input = getattr(action, "tool_input", None)
-        # Tool eksekusi query di SQLDatabaseToolkit bernama 'sql_db_query'.
-        if "query" in tool.lower() and "checker" not in tool.lower():
+        if "query" in tool.lower() and "checker" not in tool.lower() and "sql" in tool.lower():
             if isinstance(tool_input, dict):
                 candidate = tool_input.get("query") or tool_input.get("__arg1")
             else:
