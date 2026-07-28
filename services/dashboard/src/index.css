@@ -1,3 +1,66 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-bg-primary text-text-primary font-sans antialiased selection:bg-accent-active selection:text-bg-primary;
+    background-image:
+      linear-gradient(to right, rgba(31, 41, 55, 0.2) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(31, 41, 55, 0.2) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  /* Kustomisasi scrollbar untuk tema cyberpunk */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-bg-secondary;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-slate-700 rounded-full;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-accent-active;
+  }
+}
+
+@layer components {
+  /* Panel ala HUD Sci-Fi */
+  .hud-panel {
+    @apply bg-bg-secondary/90 backdrop-blur-md rounded-xl border border-gray-800 shadow-lg relative overflow-hidden;
+  }
+
+  /* Aksen sudut (Tech borders) */
+  .hud-panel::before {
+    content: '';
+    @apply absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-transparent transition-colors duration-300;
+  }
+  .hud-panel:hover::before {
+    @apply border-accent-active shadow-neon;
+  }
+
+  .hud-button {
+    @apply px-4 py-2 flex items-center gap-2 rounded-lg font-mono text-sm tracking-wider uppercase transition-all duration-200 border;
+  }
+
+  .hud-button-active {
+    @apply bg-accent-active/10 text-accent-active border-accent-active shadow-neon;
+  }
+
+  .hud-button-inactive {
+    @apply bg-bg-panel text-text-muted border-gray-800 hover:border-gray-600 hover:text-text-primary;
+  }
+
+  .hud-stat-box {
+    @apply bg-bg-panel p-5 rounded-lg border border-gray-800/60 relative overflow-hidden;
+  }
+
+  .hud-stat-box::after {
+    content: '';
+    @apply absolute -right-4 -bottom-4 w-16 h-16 bg-gradient-to-tl from-accent-active/5 to-transparent rounded-full blur-xl;
+  }
+}
+

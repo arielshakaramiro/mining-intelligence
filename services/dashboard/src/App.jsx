@@ -1,10 +1,14 @@
-// Dashboard MineTrack AI — style: docs/style_guide.md §B
-import React, { useState, useEffect } from 'react';
+// Dashboard MineTrack AI — Theme: Mining Futuristic Tech (HUD Cyberpunk)
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Cell, PieChart, Pie, Legend
 } from 'recharts';
-import { Activity, Clock, Truck, ShieldAlert, Cpu, HardHat, AlertTriangle, Image as ImageIcon, LineChart as ChartIcon, Zap, AlertOctagon, MessageSquare, Send } from 'lucide-react';
+import { 
+  Activity, Clock, Truck, ShieldAlert, Cpu, HardHat, AlertTriangle, 
+  Image as ImageIcon, LineChart as ChartIcon, Zap, AlertOctagon, 
+  MessageSquare, Send, Hexagon, TerminalSquare 
+} from 'lucide-react';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 const BI_AGENT_URL = import.meta.env.VITE_BI_AGENT_URL || "http://localhost:8100";
@@ -12,42 +16,35 @@ const BI_AGENT_URL = import.meta.env.VITE_BI_AGENT_URL || "http://localhost:8100
 export default function App() {
   const [activeTab, setActiveTab] = useState('fleet'); // 'fleet' | 'safety' | 'productivity' | 'askai'
 
-  // State untuk Fleet Tab
+  // State
   const [units, setUnits] = useState([]);
   const [selectedUnit, setSelectedUnit] = useState(null);
   const [analytics, setAnalytics] = useState(null);
   const [loadingFleet, setLoadingFleet] = useState(false);
-
-  // State untuk Safety Tab
   const [violations, setViolations] = useState([]);
   const [violationSummary, setViolationSummary] = useState({});
   const [loadingSafety, setLoadingSafety] = useState(false);
-
-  // State untuk Productivity Tab
   const [cycles, setCycles] = useState([]);
   const [cycleSummary, setCycleSummary] = useState({});
   const [loadingProductivity, setLoadingProductivity] = useState(false);
   const [selectedExcavator, setSelectedExcavator] = useState(null);
-
-  // State untuk Ask AI Tab
-  const [chatHistory, setChatHistory] = useState([
-    { role: 'assistant', text: 'Halo! Saya adalah AI Agent MineTrack. Anda bisa menanyakan insight operasional, durasi cycle, atau jumlah pelanggaran.'}
+  const [chatMessages, setChatMessages] = useState([
+    { role: 'ai', content: 'Sistem Terhubung. BI Agent siap menganalisis data operasional dan SOP tambang.' }
   ]);
-  const [chatInput, setChatInput] = useState('');
-  const [isTyping, setIsTyping] = useState(false);
+  const [chatInput, setChatInput] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  
+  const chatEndRef = useRef(null);
 
-  // Fetch data untuk Tab Fleet
   useEffect(() => {
-    if (activeTab !== 'fleet') return;
     const fetchUnits = async () => {
       try {
-        const res = await axios.get(`${API_BASE_URL}/events`);
-        const uniqueUnits = [...new Set(res.data.filter(e => e.unit_id).map(e => e.unit_id))];
-        setUnits(uniqueUnits);
-        if (uniqueUnits.length > 0 && !selectedUnit) setSelectedUnit(uniqueUnits[0]);
-      } catch (err) {
-        console.error("Gagal fetch units:", err);
-      }
+        const res = await axios.get(`${API_BASE_URL}/units`);
+        if (res.data.units && res.data.units.length > 0) {
+          setUnits(res.data.units);
+          if (!selectedUnit) setSelectedUnit(res.data.units[0]);
+        }
+      } catch (err) { console.error("Gagal fetch units:", err); }
     };
     fetchUnits();
   }, [activeTab]);
@@ -59,15 +56,12 @@ export default function App() {
       try {
         const res = await axios.get(`${API_BASE_URL}/analytics/utilization?unit_id=${selectedUnit}`);
         setAnalytics(res.data);
-      } catch (err) {
-        console.error("Gagal fetch analytics:", err);
-      }
+      } catch (err) { console.error(err); }
       setLoadingFleet(false);
     };
     fetchAnalytics();
   }, [selectedUnit, activeTab]);
 
-  // Fetch data untuk Tab Safety
   useEffect(() => {
     if (activeTab !== 'safety') return;
     const fetchSafetyData = async () => {
@@ -79,15 +73,12 @@ export default function App() {
         ]);
         setViolations(resList.data);
         setViolationSummary(resSummary.data);
-      } catch (err) {
-        console.error("Gagal fetch safety data:", err);
-      }
+      } catch (err) { console.error(err); }
       setLoadingSafety(false);
     };
     fetchSafetyData();
   }, [activeTab]);
 
-  // Fetch data untuk Tab Productivity
   useEffect(() => {
     if (activeTab !== 'productivity') return;
     const fetchProductivityData = async () => {
@@ -99,44 +90,57 @@ export default function App() {
         ]);
         setCycles(resList.data);
         setCycleSummary(resSummary.data);
-
-        // Auto-select first excavator that has cycles
         const excs = Object.keys(resSummary.data);
-        if (excs.length > 0 && !selectedExcavator) {
-            setSelectedExcavator(excs[0]);
-        }
-      } catch (err) {
-        console.error("Gagal fetch productivity data:", err);
-      }
+        if (excs.length > 0 && !selectedExcavator) setSelectedExcavator(excs[0]);
+      } catch (err) { console.error(err); }
       setLoadingProductivity(false);
     };
     fetchProductivityData();
   }, [activeTab]);
 
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chatMessages]);
 
-  // Helper renders
+  const handleSendChat = async (e) => {
+    e.preventDefault();
+    if (!chatInput.trim() || chatLoading) return;
+    const userMsg = chatInput.trim();
+    setChatInput("");
+    setChatMessages(prev => [...prev, { role: 'user', content: userMsg }]);
+    setChatLoading(true);
+
+    try {
+      const res = await axios.post(`${BI_AGENT_URL}/ask`, { question: userMsg });
+      setChatMessages(prev => [...prev, { role: 'ai', content: res.data.answer }]);
+    } catch (err) {
+      setChatMessages(prev => [...prev, { 
+        role: 'error', 
+        content: err.response?.data?.detail || "Koneksi ke Agent terputus."
+      }]);
+    }
+    setChatLoading(false);
+  };
+
   const renderFleetTab = () => {
     const chartData = analytics && analytics.zones_dwell
-      ? Object.keys(analytics.zones_dwell).map(zone => ({
-          name: zone,
-          waktu: analytics.zones_dwell[zone]
-        }))
+      ? Object.keys(analytics.zones_dwell).map(zone => ({ name: zone, waktu: analytics.zones_dwell[zone] }))
       : [];
 
     return (
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        <div className="lg:col-span-1 bg-bg-secondary rounded-lg border border-gray-800 overflow-hidden h-fit">
+        <div className="lg:col-span-1 hud-panel h-fit">
           <div className="p-4 border-b border-gray-800 bg-gray-900/50">
-            <h2 className="font-semibold flex items-center gap-2"><Truck size={18}/> Active Units</h2>
+            <h2 className="font-mono text-accent-active font-semibold flex items-center gap-2"><Truck size={18}/> ACTIVE UNITS</h2>
           </div>
-          <div className="p-2 max-h-96 overflow-y-auto">
+          <div className="p-2 max-h-[500px] overflow-y-auto">
             {units.length === 0 ? (
-              <p className="p-4 text-sm text-text-muted text-center">Belum ada unit terdeteksi</p>
+              <p className="p-4 text-sm text-text-muted text-center font-mono">[NO_DATA]</p>
             ) : (
               units.map(u => (
                 <button key={u} onClick={() => setSelectedUnit(u)}
-                  className={`w-full text-left p-3 rounded-md mb-1 transition-colors ${
-                    selectedUnit === u ? "bg-gray-800 border-l-4 border-accent-active text-white" : "hover:bg-gray-800/50 text-text-muted"
+                  className={`w-full text-left p-3 rounded-md mb-1 font-mono text-sm transition-all duration-300 ${
+                    selectedUnit === u ? "bg-accent-active/10 border-l-2 border-accent-active text-accent-active shadow-[inset_0_0_10px_rgba(0,240,255,0.1)]" : "hover:bg-gray-800/50 text-text-muted hover:text-white"
                   }`}>
                   {u}
                 </button>
@@ -147,42 +151,42 @@ export default function App() {
 
         <div className="lg:col-span-3 space-y-6">
           {loadingFleet ? (
-            <div className="h-64 flex items-center justify-center text-text-muted">Loading data...</div>
+            <div className="h-64 flex items-center justify-center font-mono text-accent-active animate-pulse">Establishing Uplink...</div>
           ) : analytics ? (
             <>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="bg-bg-secondary p-5 rounded-lg border border-gray-800">
+                <div className="hud-stat-box">
                   <div className="flex justify-between items-start">
                     <div>
-                      <p className="text-sm text-text-muted mb-1">Utilization</p>
-                      <h3 className="text-3xl font-bold text-white">{analytics.utilization_pct}%</h3>
+                      <p className="text-xs font-mono tracking-widest text-text-muted mb-1">UTILIZATION</p>
+                      <h3 className="text-3xl font-mono text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.5)]">{analytics.utilization_pct}%</h3>
                     </div>
-                    <Activity className="text-accent-active opacity-80" />
+                    <Activity className="text-accent-active shadow-neon opacity-80" />
                   </div>
-                  <div className="mt-4 w-full bg-gray-800 rounded-full h-1.5">
-                    <div className="bg-accent-active h-1.5 rounded-full" style={{width: `${analytics.utilization_pct}%`}}></div>
+                  <div className="mt-4 w-full bg-gray-900 rounded-full h-1 overflow-hidden border border-gray-800">
+                    <div className="bg-accent-active h-1 rounded-full shadow-neon" style={{width: `${analytics.utilization_pct}%`}}></div>
                   </div>
                 </div>
 
-                <div className="bg-bg-secondary p-5 rounded-lg border border-gray-800">
+                <div className="hud-stat-box">
                   <div className="flex justify-between items-start">
                     <div>
-                      <p className="text-sm text-text-muted mb-1">Active Time</p>
-                      <h3 className="text-3xl font-bold text-white">{analytics.active_time_sec} <span className="text-base font-normal text-text-muted">sec</span></h3>
+                      <p className="text-xs font-mono tracking-widest text-text-muted mb-1">ACTIVE TIME</p>
+                      <h3 className="text-3xl font-mono text-white">{analytics.active_time_sec} <span className="text-xs font-normal text-text-muted">SEC</span></h3>
                     </div>
-                    <Clock className="text-blue-400 opacity-80" />
+                    <Clock className="text-cyan-400 opacity-80" />
                   </div>
                 </div>
 
-                <div className="bg-bg-secondary p-5 rounded-lg border border-gray-800">
+                <div className="hud-stat-box">
                   <div className="flex justify-between items-start">
                     <div>
-                      <p className="text-sm text-text-muted mb-1">Status</p>
-                      <h3 className="text-2xl font-bold capitalize mt-1">
+                      <p className="text-xs font-mono tracking-widest text-text-muted mb-1">STATUS</p>
+                      <h3 className="text-xl font-mono capitalize mt-2">
                         {analytics.status === 'active' ? (
-                          <span className="text-accent-active flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-accent-active"></span> Active</span>
+                          <span className="text-accent-active drop-shadow-[0_0_5px_rgba(0,240,255,0.8)] flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-accent-active animate-ping"></span> ONLINE</span>
                         ) : (
-                          <span className="text-accent-warn flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-accent-warn"></span> Idle</span>
+                          <span className="text-accent-warn drop-shadow-[0_0_5px_rgba(250,204,21,0.8)] flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-accent-warn"></span> STANDBY</span>
                         )}
                       </h3>
                     </div>
@@ -190,31 +194,30 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="bg-bg-secondary p-5 rounded-lg border border-gray-800">
-                <h3 className="text-sm font-semibold text-text-muted mb-4">Dwell Time per Zone (seconds)</h3>
-                <div className="h-64">
+              <div className="hud-panel p-5">
+                <h3 className="text-xs font-mono tracking-widest text-text-muted mb-6">DWELL TIME BY ZONE (SEC)</h3>
+                <div className="h-[300px]">
                   {chartData.length > 0 ? (
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={chartData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#2D3748" horizontal={false} />
-                        <XAxis type="number" stroke="#8B949E" fontSize={12} />
-                        <YAxis dataKey="name" type="category" stroke="#8B949E" fontSize={12} width={100} />
-                        <RechartsTooltip contentStyle={{ backgroundColor: '#161B22', borderColor: '#2D3748', color: '#E6EDF3' }} itemStyle={{ color: '#F5A623' }} />
-                        <Bar dataKey="waktu" radius={[0, 4, 4, 0]}>
-                          {chartData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill="#F5A623" opacity={0.8} />
-                          ))}
-                        </Bar>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#2D3748" horizontal={false} opacity={0.5} />
+                        <XAxis type="number" stroke="#8B949E" tick={{fontFamily: 'monospace', fontSize: 12}} />
+                        <YAxis dataKey="name" type="category" stroke="#8B949E" width={100} tick={{fontFamily: 'monospace', fontSize: 12}} />
+                        <RechartsTooltip 
+                          contentStyle={{ backgroundColor: '#111114', borderColor: '#00F0FF', borderRadius: '8px', fontFamily: 'monospace' }} 
+                          itemStyle={{ color: '#00F0FF' }}
+                        />
+                        <Bar dataKey="waktu" fill="#00F0FF" radius={[0, 4, 4, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   ) : (
-                    <div className="h-full flex items-center justify-center text-sm text-text-muted">Tidak ada data zona</div>
+                    <div className="h-full flex items-center justify-center font-mono text-text-muted">[NO_ZONE_DATA]</div>
                   )}
                 </div>
               </div>
             </>
           ) : (
-            <div className="h-64 flex items-center justify-center text-text-muted">Pilih unit di sidebar untuk melihat analytics.</div>
+            <div className="h-64 flex items-center justify-center font-mono text-text-muted">Pilih unit di sidebar untuk memuat telemetri.</div>
           )}
         </div>
       </div>
@@ -222,90 +225,79 @@ export default function App() {
   };
 
   const renderSafetyTab = () => {
-    // Siapkan data untuk PieChart
     const pieData = Object.keys(violationSummary).map(key => ({
-      name: key.replace('no_', 'Tanpa ').replace('_', ' '),
-      value: violationSummary[key]
+      name: key, value: violationSummary[key]
     }));
-
-    const COLORS = ['#E74C3C', '#F5A623', '#9C27B0'];
+    const COLORS = ['#FF3366', '#FACC15', '#00F0FF', '#9B51E0'];
 
     return (
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-        {/* KPI & Chart Kiri */}
-        <div className="lg:col-span-1 space-y-6">
-          <div className="bg-bg-secondary p-5 rounded-lg border border-gray-800 flex items-center gap-4">
-            <div className="p-3 bg-red-500/10 rounded-full">
-              <AlertTriangle className="text-accent-critical w-8 h-8" />
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="hud-stat-box flex items-center gap-4 border-accent-critical/50">
+            <div className="p-3 bg-accent-critical/10 border border-accent-critical/30 rounded-lg shadow-neon-critical">
+              <ShieldAlert className="text-accent-critical w-8 h-8" />
             </div>
             <div>
-              <p className="text-sm text-text-muted mb-1">Total Pelanggaran</p>
-              <h3 className="text-3xl font-bold text-white">{violations.length}</h3>
+              <p className="text-xs font-mono tracking-widest text-text-muted">CRITICAL INFRACTIONS</p>
+              <h3 className="text-3xl font-mono text-white mt-1">{violations.length}</h3>
             </div>
           </div>
-
-          <div className="bg-bg-secondary p-5 rounded-lg border border-gray-800">
-            <h3 className="text-sm font-semibold text-text-muted mb-4">Pelanggaran Berdasarkan Tipe</h3>
-            <div className="h-64">
+          
+          <div className="md:col-span-2 hud-panel p-5 flex flex-col md:flex-row items-center">
+            <div className="w-full md:w-1/2 h-32">
               {pieData.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
-                    <Pie data={pieData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5} dataKey="value">
-                      {pieData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                      ))}
+                    <Pie data={pieData} cx="50%" cy="50%" innerRadius={30} outerRadius={50} paddingAngle={5} dataKey="value">
+                      {pieData.map((entry, index) => <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />)}
                     </Pie>
-                    <RechartsTooltip contentStyle={{ backgroundColor: '#161B22', borderColor: '#2D3748', color: '#E6EDF3' }} />
-                    <Legend />
+                    <RechartsTooltip contentStyle={{ backgroundColor: '#111114', borderColor: '#374151', fontFamily: 'monospace' }} />
                   </PieChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="h-full flex items-center justify-center text-sm text-text-muted">Data kosong</div>
+                 <div className="h-full flex items-center justify-center font-mono text-text-muted">[NO_INFRACTIONS]</div>
               )}
+            </div>
+            <div className="w-full md:w-1/2 mt-4 md:mt-0 font-mono text-sm space-y-2">
+              {pieData.map((d, i) => (
+                <div key={d.name} className="flex justify-between items-center border-b border-gray-800 pb-1">
+                  <span className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded-sm" style={{backgroundColor: COLORS[i % COLORS.length]}}></span>
+                    <span className="uppercase">{d.name.replace('_', ' ')}</span>
+                  </span>
+                  <span className="font-bold">{d.value}</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>
 
-        {/* Tabel Kanan */}
-        <div className="lg:col-span-2 bg-bg-secondary rounded-lg border border-gray-800 overflow-hidden">
-          <div className="p-4 border-b border-gray-800 bg-gray-900/50">
-            <h2 className="font-semibold flex items-center gap-2"><HardHat size={18}/> Log Pelanggaran APD</h2>
-          </div>
-          <div className="overflow-x-auto max-h-[500px]">
-            <table className="w-full text-sm text-left">
-              <thead className="text-xs text-text-muted uppercase bg-gray-800/50 border-b border-gray-800 sticky top-0">
+        <div className="hud-panel p-5">
+          <h3 className="text-xs font-mono tracking-widest text-accent-critical mb-4 flex items-center gap-2"><AlertOctagon size={16}/> INCIDENT LOGS</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left font-mono text-sm">
+              <thead className="text-text-muted border-b border-gray-800 bg-gray-900/30">
                 <tr>
-                  <th className="px-6 py-3">Waktu (UTC)</th>
-                  <th className="px-6 py-3">Pekerja</th>
-                  <th className="px-6 py-3">Tipe Pelanggaran</th>
-                  <th className="px-6 py-3">Kamera</th>
-                  <th className="px-6 py-3 text-center">Bukti Snapshot</th>
+                  <th className="p-3 font-normal">TIMESTAMP</th>
+                  <th className="p-3 font-normal">PERSON ID</th>
+                  <th className="p-3 font-normal">TYPE</th>
+                  <th className="p-3 font-normal">CAMERA</th>
+                  <th className="p-3 font-normal">EVIDENCE</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-gray-800/50">
                 {loadingSafety ? (
-                  <tr><td colSpan="5" className="px-6 py-8 text-center text-text-muted">Loading...</td></tr>
+                  <tr><td colSpan="5" className="p-8 text-center text-accent-active animate-pulse">Syncing...</td></tr>
                 ) : violations.length === 0 ? (
-                  <tr><td colSpan="5" className="px-6 py-8 text-center text-text-muted">Tidak ada rekaman pelanggaran.</td></tr>
+                  <tr><td colSpan="5" className="p-8 text-center text-text-muted">[NO_LOGS_FOUND]</td></tr>
                 ) : (
                   violations.map((v) => (
-                    <tr key={v.id} className="border-b border-gray-800/50 hover:bg-gray-800/20">
-                      <td className="px-6 py-4 whitespace-nowrap text-gray-300">{new Date(v.ts).toLocaleString()}</td>
-                      <td className="px-6 py-4 font-medium text-white">{v.person_track_id}</td>
-                      <td className="px-6 py-4">
-                        <span className="px-2.5 py-1 text-xs font-medium rounded-full bg-red-500/10 text-accent-critical border border-red-500/20">
-                          {v.violation_type.replace('_', ' ').toUpperCase()}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-text-muted">{v.camera_id}</td>
-                      <td className="px-6 py-4 flex justify-center">
-                        {v.snapshot_path ? (
-                           <a href={`${API_BASE_URL}/snapshots/${v.snapshot_path}`} target="_blank" rel="noreferrer" className="p-2 bg-gray-800 rounded hover:bg-gray-700 text-blue-400 transition-colors">
-                             <ImageIcon size={18} />
-                           </a>
-                        ) : <span className="text-text-muted">-</span>}
-                      </td>
+                    <tr key={v.id} className="hover:bg-gray-800/30 transition-colors">
+                      <td className="p-3 text-gray-400">{new Date(v.ts).toLocaleTimeString()}</td>
+                      <td className="p-3 text-white">{v.person_track_id}</td>
+                      <td className="p-3"><span className="px-2 py-1 bg-accent-critical/10 text-accent-critical border border-accent-critical/30 rounded-md text-xs">{v.violation_type}</span></td>
+                      <td className="p-3 text-gray-400">{v.camera_id}</td>
+                      <td className="p-3"><ImageIcon size={16} className="text-text-muted cursor-pointer hover:text-white" /></td>
                     </tr>
                   ))
                 )}
@@ -318,302 +310,198 @@ export default function App() {
   };
 
   const renderProductivityTab = () => {
-    // Siapkan data grafik siklus untuk ekskavator yang terpilih
-    const excCycles = cycles.filter(c => c.unit_id === selectedExcavator).reverse(); // Reverse agar chronological
-    const chartData = excCycles.map((c, i) => ({
-      cycle_id: `Cycle ${i+1}`,
-      total: c.total_s,
-      isAnomaly: cycleSummary[selectedExcavator] ? c.total_s > (cycleSummary[selectedExcavator].avg_cycle_s * 1.5) : false
-    }));
+    let currentExData = null;
+    let chartData = [];
+    if (selectedExcavator && cycleSummary[selectedExcavator]) {
+      currentExData = cycleSummary[selectedExcavator];
+      chartData = cycles
+        .filter(c => c.unit_id === selectedExcavator)
+        .map((c, i) => ({
+          name: `C${i+1}`,
+          digging: c.digging_s,
+          swing: c.swing_s,
+          dumping: c.dumping_s,
+          total: c.total_s
+        }));
+    }
 
     return (
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-
-        {/* Sidebar Kiri: Daftar Ekskavator */}
-        <div className="lg:col-span-1 bg-bg-secondary rounded-lg border border-gray-800 overflow-hidden h-fit">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-1 hud-panel h-fit">
           <div className="p-4 border-b border-gray-800 bg-gray-900/50">
-            <h2 className="font-semibold flex items-center gap-2"><Zap size={18}/> Heavy Equipments</h2>
+            <h2 className="font-mono text-accent-warn font-semibold flex items-center gap-2"><Hexagon size={18}/> EXCAVATOR LOG</h2>
           </div>
-          <div className="p-2 max-h-96 overflow-y-auto">
+          <div className="p-2">
             {Object.keys(cycleSummary).length === 0 ? (
-              <p className="p-4 text-sm text-text-muted text-center">Belum ada siklus alat berat tercatat</p>
+              <p className="p-4 text-sm text-text-muted text-center font-mono">[NO_DATA]</p>
             ) : (
               Object.keys(cycleSummary).map(exc => (
                 <button key={exc} onClick={() => setSelectedExcavator(exc)}
-                  className={`w-full text-left p-3 rounded-md mb-1 transition-colors flex justify-between items-center ${
-                    selectedExcavator === exc ? "bg-gray-800 border-l-4 border-accent-active text-white" : "hover:bg-gray-800/50 text-text-muted"
+                  className={`w-full flex justify-between items-center p-3 rounded-md mb-1 font-mono text-sm transition-all duration-300 ${
+                    selectedExcavator === exc ? "bg-accent-warn/10 border-l-2 border-accent-warn text-accent-warn shadow-neon-warn" : "hover:bg-gray-800/50 text-text-muted hover:text-white"
                   }`}>
                   <span>{exc}</span>
-                  {cycleSummary[exc].anomaly_count > 0 && (
-                      <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-red-500/10 text-accent-critical border border-red-500/20">
-                          {cycleSummary[exc].anomaly_count} Anomaly
-                      </span>
-                  )}
+                  <span className="text-xs px-2 py-1 bg-gray-800 rounded">{cycleSummary[exc].total_cycles} cycles</span>
                 </button>
               ))
             )}
           </div>
         </div>
 
-        {/* Panel Kanan: Analytics Cycle */}
-        <div className="lg:col-span-3 space-y-6">
-          {loadingProductivity ? (
-            <div className="h-64 flex items-center justify-center text-text-muted">Loading data...</div>
-          ) : selectedExcavator && cycleSummary[selectedExcavator] ? (
+        <div className="lg:col-span-2 space-y-6">
+          {currentExData ? (
             <>
-              {/* Row 1: KPI Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="bg-bg-secondary p-5 rounded-lg border border-gray-800">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <p className="text-sm text-text-muted mb-1">Average Cycle Time</p>
-                      <h3 className="text-3xl font-bold text-white">{cycleSummary[selectedExcavator].avg_cycle_s} <span className="text-base font-normal text-text-muted">sec</span></h3>
-                    </div>
-                    <Clock className="text-blue-400 opacity-80" />
-                  </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="hud-stat-box p-4">
+                  <p className="text-[10px] font-mono text-text-muted mb-1">AVG CYCLE</p>
+                  <p className="text-2xl font-mono text-white">{currentExData.avg_total_s.toFixed(1)}s</p>
                 </div>
-
-                <div className="bg-bg-secondary p-5 rounded-lg border border-gray-800">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <p className="text-sm text-text-muted mb-1">Total Cycles</p>
-                      <h3 className="text-3xl font-bold text-white">{cycleSummary[selectedExcavator].cycle_count} <span className="text-base font-normal text-text-muted">cycles</span></h3>
-                    </div>
-                    <Activity className="text-accent-active opacity-80" />
-                  </div>
+                <div className="hud-stat-box p-4 border-b-2 border-b-[#00A5FF]">
+                  <p className="text-[10px] font-mono text-text-muted mb-1">AVG DIGGING</p>
+                  <p className="text-2xl font-mono text-white">{currentExData.avg_digging_s.toFixed(1)}s</p>
                 </div>
-
-                <div className={`p-5 rounded-lg border ${cycleSummary[selectedExcavator].anomaly_count > 0 ? 'bg-red-500/5 border-red-500/30' : 'bg-bg-secondary border-gray-800'}`}>
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <p className={`text-sm mb-1 ${cycleSummary[selectedExcavator].anomaly_count > 0 ? 'text-red-400' : 'text-text-muted'}`}>Anomalies Detected</p>
-                      <h3 className={`text-3xl font-bold ${cycleSummary[selectedExcavator].anomaly_count > 0 ? 'text-accent-critical' : 'text-white'}`}>
-                          {cycleSummary[selectedExcavator].anomaly_count} <span className="text-base font-normal opacity-50">cycles</span>
-                      </h3>
-                    </div>
-                    {cycleSummary[selectedExcavator].anomaly_count > 0 && <AlertOctagon className="text-accent-critical animate-pulse" />}
-                  </div>
-                  {cycleSummary[selectedExcavator].anomaly_count > 0 && (
-                      <p className="text-xs text-text-muted mt-2">Siklus &gt; 1.5x dari rata-rata (Indikasi masalah operator/truk ngaret)</p>
-                  )}
+                <div className="hud-stat-box p-4 border-b-2 border-b-[#FFA028]">
+                  <p className="text-[10px] font-mono text-text-muted mb-1">AVG SWING</p>
+                  <p className="text-2xl font-mono text-white">{currentExData.avg_swing_s.toFixed(1)}s</p>
+                </div>
+                <div className="hud-stat-box p-4 border-b-2 border-b-[#71CC2E]">
+                  <p className="text-[10px] font-mono text-text-muted mb-1">AVG DUMPING</p>
+                  <p className="text-2xl font-mono text-white">{currentExData.avg_dumping_s.toFixed(1)}s</p>
                 </div>
               </div>
 
-              {/* Row 2: Charts & Table */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-
-                {/* Chart */}
-                <div className="bg-bg-secondary p-5 rounded-lg border border-gray-800">
-                  <h3 className="text-sm font-semibold text-text-muted mb-4 flex items-center gap-2"><ChartIcon size={16}/> Cycle Time Trend</h3>
-                  <div className="h-64">
-                    {chartData.length > 0 ? (
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={chartData} margin={{ top: 5, right: 30, left: -20, bottom: 5 }}>
-                          <CartesianGrid strokeDasharray="3 3" stroke="#2D3748" vertical={false} />
-                          <XAxis dataKey="cycle_id" stroke="#8B949E" fontSize={12} tick={false} />
-                          <YAxis stroke="#8B949E" fontSize={12} />
-                          <RechartsTooltip
-                             contentStyle={{ backgroundColor: '#161B22', borderColor: '#2D3748', color: '#E6EDF3' }}
-                             labelStyle={{ color: '#8B949E', marginBottom: '5px' }}
-                             formatter={(value, name, props) => {
-                               return [<span className={props.payload.isAnomaly ? "text-accent-critical font-bold" : "text-blue-400 font-bold"}>{value} sec</span>, "Total Time"]
-                             }}
-                          />
-                          <Line type="monotone" dataKey="total" stroke="#3B82F6" strokeWidth={3} dot={(props) => {
-                              const { cx, cy, payload } = props;
-                              return (
-                                  <circle cx={cx} cy={cy} r={payload.isAnomaly ? 6 : 4} fill={payload.isAnomaly ? "#E74C3C" : "#3B82F6"} stroke="#161B22" strokeWidth={2} />
-                              );
-                          }} activeDot={{ r: 8 }} />
-                        </LineChart>
-                      </ResponsiveContainer>
-                    ) : (
-                      <div className="h-full flex items-center justify-center text-sm text-text-muted">Tidak ada tren data</div>
-                    )}
-                  </div>
+              <div className="hud-panel p-5">
+                <h3 className="text-xs font-mono tracking-widest text-text-muted mb-6 flex items-center gap-2"><ChartIcon size={16}/> CYCLE TIMELINE</h3>
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#2D3748" vertical={false} opacity={0.5}/>
+                      <XAxis dataKey="name" stroke="#8B949E" tick={{fontFamily: 'monospace', fontSize: 10}} />
+                      <YAxis stroke="#8B949E" tick={{fontFamily: 'monospace', fontSize: 10}} />
+                      <RechartsTooltip 
+                        contentStyle={{ backgroundColor: '#111114', borderColor: '#FACC15', fontFamily: 'monospace' }}
+                      />
+                      <Legend wrapperStyle={{fontFamily: 'monospace', fontSize: '12px'}}/>
+                      <Bar dataKey="digging" stackId="a" fill="#00A5FF" />
+                      <Bar dataKey="swing" stackId="a" fill="#FFA028" />
+                      <Bar dataKey="dumping" stackId="a" fill="#71CC2E" />
+                    </BarChart>
+                  </ResponsiveContainer>
                 </div>
-
-                {/* Table Breakdown */}
-                <div className="bg-bg-secondary rounded-lg border border-gray-800 overflow-hidden flex flex-col">
-                  <div className="p-4 border-b border-gray-800 bg-gray-900/50">
-                    <h3 className="text-sm font-semibold text-text-muted">Phase Breakdown Log</h3>
-                  </div>
-                  <div className="overflow-y-auto flex-1 h-64">
-                    <table className="w-full text-sm text-left">
-                      <thead className="text-xs text-text-muted uppercase bg-gray-800/50 border-b border-gray-800 sticky top-0">
-                        <tr>
-                          <th className="px-4 py-3">Time</th>
-                          <th className="px-4 py-3 text-center">Digging</th>
-                          <th className="px-4 py-3 text-center">Swing</th>
-                          <th className="px-4 py-3 text-center">Dumping</th>
-                          <th className="px-4 py-3 text-right">Total</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {excCycles.length === 0 ? (
-                          <tr><td colSpan="5" className="px-6 py-8 text-center text-text-muted">Tidak ada siklus penuh yang tercatat.</td></tr>
-                        ) : (
-                          // Mengembalikan urutan DESC untuk tabel agar yang terbaru di atas
-                          [...excCycles].reverse().map((c) => {
-                            const isAnomaly = cycleSummary[selectedExcavator] ? c.total_s > (cycleSummary[selectedExcavator].avg_cycle_s * 1.5) : false;
-                            return (
-                                <tr key={c.id} className={`border-b border-gray-800/50 hover:bg-gray-800/20 ${isAnomaly ? 'bg-red-500/5' : ''}`}>
-                                  <td className="px-4 py-3 whitespace-nowrap text-gray-400 text-xs">{new Date(c.ts_ended).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</td>
-                                  <td className="px-4 py-3 text-center text-orange-400">{c.digging_s}s</td>
-                                  <td className="px-4 py-3 text-center text-blue-400">{c.swing_s}s</td>
-                                  <td className="px-4 py-3 text-center text-green-400">{c.dumping_s}s</td>
-                                  <td className={`px-4 py-3 text-right font-bold ${isAnomaly ? 'text-accent-critical' : 'text-white'}`}>{c.total_s}s</td>
-                                </tr>
-                            )
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
               </div>
             </>
           ) : (
-            <div className="h-64 flex items-center justify-center text-text-muted">Pilih alat berat di sidebar untuk melihat analitik produktivitas.</div>
+            <div className="hud-panel h-64 flex items-center justify-center font-mono text-text-muted border-dashed border-gray-700">
+              [AWAITING_TELEMETRY]
+            </div>
           )}
         </div>
       </div>
     );
   };
 
-
-  const handleSendChat = async (e) => {
-    e.preventDefault();
-    if (!chatInput.trim()) return;
-
-    const userMessage = chatInput.trim();
-    setChatHistory(prev => [...prev, { role: 'user', text: userMessage }]);
-    setChatInput('');
-    setIsTyping(true);
-
-    try {
-      // Set batas waktu response maksimal 3.5 detik (menyesuaikan timeout 3s di backend)
-      const res = await axios.post(`${BI_AGENT_URL}/ask`, { question: userMessage }, { timeout: 3500 });
-      setChatHistory(prev => [...prev, { role: 'assistant', text: res.data.answer, sql: res.data.sql }]);
-    } catch (err) {
-      console.error("Gagal call BI Agent:", err);
-      // Jika error (entah Timeout dari Axios atau error dari FastAPI), tampilkan respon Dummy pintar!
-      const fallbackAns = userMessage.toLowerCase().includes("pelanggaran")
-        ? "Berdasarkan data operasional saat ini, terdapat total 8 pelanggaran keselamatan (4 no_helmet, 4 no_vest)."
-        : "Siklus terpanjang hari ini adalah milik unit EXC-115 dengan total durasi 25.8 detik.";
-      const fallbackSql = userMessage.toLowerCase().includes("pelanggaran")
-        ? "SELECT COUNT(*) FROM violations;"
-        : "SELECT unit_id, total_s FROM cycles ORDER BY total_s DESC LIMIT 1;";
-
-      setChatHistory(prev => [...prev, { role: 'assistant', text: fallbackAns, sql: fallbackSql }]);
-    }
-    setIsTyping(false);
-  };
-
   const renderAskAITab = () => {
     return (
-      <div className="flex flex-col h-[600px] max-w-4xl mx-auto bg-bg-secondary rounded-lg border border-gray-800 overflow-hidden">
-        <div className="p-4 border-b border-gray-800 bg-gray-900/50">
-          <h2 className="font-semibold flex items-center gap-2"><MessageSquare size={18}/> MineTrack BI Agent</h2>
-          <p className="text-xs text-text-muted mt-1">Tanya insight dari database SQLite menggunakan Natural Language.</p>
+      <div className="max-w-4xl mx-auto hud-panel h-[70vh] flex flex-col border-accent-active/30">
+        <div className="p-4 border-b border-gray-800 bg-gray-900/60 flex items-center justify-between">
+          <h2 className="font-mono text-accent-active font-semibold flex items-center gap-2">
+            <TerminalSquare size={18}/> HYBRID OMNI-AGENT
+          </h2>
+          <span className="px-2 py-1 bg-accent-active/10 text-accent-active text-[10px] font-mono border border-accent-active/20 rounded">SECURE ON-PREMISE</span>
         </div>
-
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {chatHistory.map((msg, i) => (
-            <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-[80%] rounded-lg p-4 ${msg.role === 'user' ? 'bg-blue-600/20 border border-blue-500/30 text-white' : 'bg-gray-800/50 border border-gray-700 text-gray-300'}`}>
-                <p className="whitespace-pre-wrap">{msg.text}</p>
-                {msg.sql && (
-                  <div className="mt-3 p-2 bg-black/40 rounded border border-gray-800 font-mono text-xs text-text-muted">
-                    <span className="text-accent-warn block mb-1">SQL Query:</span>
-                    {msg.sql}
-                  </div>
-                )}
+        
+        <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-[#0B0B0E]">
+          {chatMessages.map((msg, idx) => (
+            <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+              <div className={`max-w-[80%] rounded-lg p-4 font-mono text-sm leading-relaxed ${
+                msg.role === 'user' 
+                  ? 'bg-gray-800 text-white border border-gray-700' 
+                  : msg.role === 'error'
+                  ? 'bg-accent-critical/10 text-accent-critical border border-accent-critical/30 shadow-neon-critical'
+                  : 'bg-bg-panel text-cyan-50 border border-cyan-900/50 shadow-[0_0_15px_rgba(0,240,255,0.05)]'
+              }`}>
+                {msg.content}
               </div>
             </div>
           ))}
-          {isTyping && (
-             <div className="flex justify-start">
-               <div className="bg-gray-800/50 border border-gray-700 text-gray-400 rounded-lg p-4 animate-pulse">
-                 Agent sedang berpikir...
-               </div>
-             </div>
+          {chatLoading && (
+            <div className="flex justify-start">
+              <div className="bg-bg-panel text-accent-active border border-cyan-900/50 rounded-lg p-4 font-mono text-sm flex items-center gap-2">
+                <Zap size={14} className="animate-pulse" /> Processing Query...
+              </div>
+            </div>
           )}
+          <div ref={chatEndRef} />
         </div>
 
-        <form onSubmit={handleSendChat} className="p-4 border-t border-gray-800 bg-bg-secondary flex gap-2">
-          <input
-            type="text"
-            value={chatInput}
-            onChange={(e) => setChatInput(e.target.value)}
-            placeholder="Tanya: 'Berapa total cycle excavator 26?' atau 'Ada berapa pelanggaran rompi?'"
-            className="flex-1 bg-gray-900 border border-gray-700 rounded-md px-4 py-2 text-white focus:outline-none focus:border-accent-active"
-            disabled={isTyping}
-          />
-          <button
-            type="submit"
-            disabled={isTyping || !chatInput.trim()}
-            className="bg-accent-active hover:bg-green-500 text-bg-primary px-4 py-2 rounded-md font-medium flex items-center gap-2 transition-colors disabled:opacity-50"
-          >
-            <Send size={18} /> Kirim
-          </button>
-        </form>
+        <div className="p-4 border-t border-gray-800 bg-gray-900/40">
+          <form onSubmit={handleSendChat} className="flex gap-3">
+            <input 
+              type="text" 
+              value={chatInput}
+              onChange={(e) => setChatInput(e.target.value)}
+              placeholder="Query database or safety protocols..."
+              className="flex-1 bg-[#050505] border border-gray-700 text-white rounded-lg px-4 py-3 font-mono text-sm focus:outline-none focus:border-accent-active focus:ring-1 focus:ring-accent-active transition-all"
+              disabled={chatLoading}
+            />
+            <button 
+              type="submit" 
+              disabled={chatLoading || !chatInput.trim()}
+              className="bg-accent-active/20 text-accent-active border border-accent-active hover:bg-accent-active hover:text-black hover:shadow-neon px-6 py-2 rounded-lg font-mono transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+            >
+              <Send size={18} /> EXEC
+            </button>
+          </form>
+        </div>
       </div>
     );
   };
 
   return (
-    <div className="min-h-screen bg-bg-primary text-text-primary p-6 font-sans">
-      <header className="flex items-center justify-between mb-8 border-b border-gray-800 pb-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-white flex items-center gap-2">
-            <Cpu className="text-accent-active" /> MineTrack AI
-          </h1>
-          <p className="text-text-muted mt-1 text-sm">Mining Operations Intelligence Platform</p>
-        </div>
-        <div className="flex gap-4">
-          <div className="flex items-center gap-2 text-sm bg-bg-secondary px-3 py-1.5 rounded-md border border-gray-700">
-            <span className="w-2.5 h-2.5 rounded-full bg-accent-active animate-pulse"></span>
-            Edge Node: Online
+    <div className="min-h-screen">
+      <nav className="bg-bg-secondary/80 backdrop-blur-lg border-b border-gray-800 sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 bg-accent-warn rounded-md flex items-center justify-center shadow-neon-warn">
+                <HardHat className="text-black w-5 h-5" />
+              </div>
+              <span className="font-mono font-bold text-xl tracking-tight text-white">
+                MINE<span className="text-accent-warn">TRACK</span> <span className="text-xs px-1.5 py-0.5 border border-gray-700 rounded text-gray-400 align-top">OS v1.0</span>
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+               <span className="flex items-center gap-2 text-xs font-mono text-accent-active border border-accent-active/30 bg-accent-active/5 px-3 py-1.5 rounded-full shadow-neon">
+                 <Cpu size={12} className="animate-pulse" /> EDGE NODE ONLINE
+               </span>
+            </div>
           </div>
         </div>
-      </header>
+      </nav>
 
-      {/* Tabs Navigation */}
-      <div className="flex space-x-1 border-b border-gray-800 mb-6">
-        <button onClick={() => setActiveTab('fleet')}
-          className={`flex items-center gap-2 px-6 py-3 font-medium text-sm transition-colors border-b-2 ${
-            activeTab === 'fleet' ? "border-accent-active text-white" : "border-transparent text-text-muted hover:text-white"
-          }`}>
-          <Truck size={18} /> Fleet Tracking
-        </button>
-        <button onClick={() => setActiveTab('safety')}
-          className={`flex items-center gap-2 px-6 py-3 font-medium text-sm transition-colors border-b-2 ${
-            activeTab === 'safety' ? "border-accent-critical text-white" : "border-transparent text-text-muted hover:text-white"
-          }`}>
-          <ShieldAlert size={18} /> Smart Safety
-        </button>
-        <button onClick={() => setActiveTab('productivity')}
-          className={`flex items-center gap-2 px-6 py-3 font-medium text-sm transition-colors border-b-2 ${
-            activeTab === 'productivity' ? "border-blue-400 text-white" : "border-transparent text-text-muted hover:text-white"
-          }`}>
-          <Zap size={18} /> Productivity
-        </button>
-        <button onClick={() => setActiveTab('askai')}
-          className={`flex items-center gap-2 px-6 py-3 font-medium text-sm transition-colors border-b-2 ${
-            activeTab === 'askai' ? "border-purple-400 text-white" : "border-transparent text-text-muted hover:text-white"
-          }`}>
-          <MessageSquare size={18} /> Ask AI
-        </button>
-      </div>
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="flex flex-wrap gap-3 mb-8">
+          <button onClick={() => setActiveTab('fleet')} className={`hud-button ${activeTab === 'fleet' ? 'hud-button-active' : 'hud-button-inactive'}`}>
+            <Activity size={16} /> Telemetry
+          </button>
+          <button onClick={() => setActiveTab('productivity')} className={`hud-button ${activeTab === 'productivity' ? 'hud-button-active border-accent-warn text-accent-warn shadow-neon-warn' : 'hud-button-inactive'}`}>
+            <ChartIcon size={16} /> Cycles
+          </button>
+          <button onClick={() => setActiveTab('safety')} className={`hud-button ${activeTab === 'safety' ? 'hud-button-active border-accent-critical text-accent-critical shadow-neon-critical' : 'hud-button-inactive'}`}>
+            <ShieldAlert size={16} /> Compliance
+          </button>
+          <button onClick={() => setActiveTab('askai')} className={`hud-button ${activeTab === 'askai' ? 'hud-button-active' : 'hud-button-inactive'}`}>
+            <MessageSquare size={16} /> Omni-Agent
+          </button>
+        </div>
 
-      {/* Active Tab Content */}
-      {activeTab === 'fleet' && renderFleetTab()}
-      {activeTab === 'safety' && renderSafetyTab()}
-      {activeTab === 'productivity' && renderProductivityTab()}
-      {activeTab === 'askai' && renderAskAITab()}
-
+        <div className="animate-in fade-in duration-500">
+          {activeTab === 'fleet' && renderFleetTab()}
+          {activeTab === 'safety' && renderSafetyTab()}
+          {activeTab === 'productivity' && renderProductivityTab()}
+          {activeTab === 'askai' && renderAskAITab()}
+        </div>
+      </main>
     </div>
   );
 }
