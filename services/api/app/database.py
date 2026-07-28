@@ -1,7 +1,9 @@
 """Konfigurasi SQLite Database untuk API Tier 2.
 
-Menggunakan sqlite3 bawaan Python karena ini MVP (single-writer dari edge),
-sesuai dengan prinsip "Boring technology wins" di docs/maintenance.md.
+Menggunakan sqlite3 bawaan Python karena ini MVP, namun telah
+dioptimalkan (WAL Mode) untuk mendukung konkurensi (multi-writer)
+tanpa mengorbankan portabilitas "Zero-Config" Edge Server.
+Sesuai dengan prinsip "Boring technology wins" di docs/maintenance.md.
 """
 import os
 import sqlite3
@@ -13,10 +15,29 @@ import pathlib
 default_db_path = str(pathlib.Path(__file__).parent.parent.parent.parent / "data" / "db" / "minetrack.db")
 DB_PATH = os.environ.get("DB_PATH", default_db_path)
 
+def _enable_wal_mode(conn: sqlite3.Connection) -> None:
+    """Mengaktifkan optimasi performa SQLite untuk produksi (Edge Server).
+
+    WAL (Write-Ahead Logging) memungkinkan proses baca dan tulis terjadi
+    secara bersamaan (High Concurrency). SYNCHRONOUS=NORMAL mengurangi
+    overhead disk I/O, menjaga performa tetap kencang.
+    """
+    cursor = conn.cursor()
+    cursor.execute("PRAGMA journal_mode=WAL;")
+    cursor.execute("PRAGMA synchronous=NORMAL;")
+    cursor.execute("PRAGMA cache_size=-64000;") # 64MB cache
+    cursor.execute("PRAGMA temp_store=MEMORY;")
+    cursor.close()
+
 def get_db() -> Generator[sqlite3.Connection, None, None]:
     """Dependency generator untuk koneksi DB per request."""
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    # timeout=10 agar tidak langsung "database is locked" saat antrean tulis
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=10.0)
     conn.row_factory = sqlite3.Row  # Agar bisa diakses seperti dict (row['id'])
+
+    # Pastikan setiap koneksi memanfaatkan pragma yang tepat
+    _enable_wal_mode(conn)
+
     try:
         yield conn
     finally:
@@ -27,6 +48,7 @@ def init_db() -> None:
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
 
     conn = sqlite3.connect(DB_PATH)
+    _enable_wal_mode(conn)
     cursor = conn.cursor()
 
     # Tabel Inti (events)
@@ -64,6 +86,9 @@ def init_db() -> None:
     )
     """)
 
+    # Index untuk pencarian lebih cepat di endpoint /violations
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_violations_ts ON violations(ts)")
+
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS phases (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -90,7 +115,7 @@ def init_db() -> None:
 
     conn.commit()
     conn.close()
-    print(f"Database initialized at {DB_PATH}")
+    print(f"Database initialized at {DB_PATH} with WAL optimization")
 
 if __name__ == "__main__":
     init_db()

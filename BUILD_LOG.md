@@ -29,6 +29,23 @@
 
 ---
 
+## [2026-07-28] — Skalabilitas Database: Optimasi SQLite WAL Mode (Opsi Terakhir Fase 4)
+
+**Konteks:** Fase 4 berfokus pada skala dan produksi. Salah satu target adalah memungkinkan API Tier 2 menghandle lonjakan event (seperti jika Edge Device mensinkronisasi data dalam batch besar).
+
+**Dikerjakan:**
+- **Optimasi `database.py`:** Memodifikasi inisialisasi database SQLite untuk mengeksekusi `PRAGMA journal_mode=WAL` (Write-Ahead Logging).
+- **Konfigurasi Pragma Lanjutan:** Menambahkan optimasi tambahan untuk *Edge Server*, yaitu `synchronous=NORMAL`, `cache_size=-64000`, dan `temp_store=MEMORY` untuk meminimalisasi overhead *disk I/O*.
+
+**Keputusan (Bahan Cerita Interview):**
+- **Mengapa tidak PostgreSQL (Opsi 3 asli)?** Mendeploy PostgreSQL di server tambang terpencil menghilangkan manfaat "Zero-Config" dan menambah kompleksitas instalasi (butuh container tambahan, *volume management* yang rumit, dll).
+- **Mendorong SQLite ke batas maksimalnya:** Dengan WAL Mode, SQLite dapat memproses penulisan berbarengan (*High Concurrency*) nyaris setara dengan database terpusat, sambil tetap berupa file tunggal (`.db`) yang amat sangat mudah untuk di- *backup* di lapangan (tinggal di-*copy*). Mengetahui cara *tuning engine* yang ada seringkali lebih berharga ketimbang *refactor* membabi buta ke teknologi baru.
+
+**Next steps:**
+- MineTrack AI V1.0 kini **telah mencapai kematangan Arsitektural Paripurna** (Edge Computer Vision, Event-based Logging, Optimized Local DB, dan Offline-First Generative AI). Proyek ini resmi diselesaikan untuk portofolio!
+
+---
+
 ## [2026-07-28] — Fase 3: Integrasi Local LLM (Ollama) untuk BI Agent Offline-First
 
 **Konteks:** Menyelesaikan "Opsi 1" dari Fase 3 `docs/rencana-jangka-panjang.md`: Memastikan platform bisa berjalan secara 100% *Offline* dari Edge sampai ke layer NLP/Reasoning untuk mendukung operasi di tambang yang *remote* tanpa mengorbankan privasi data.

@@ -143,5 +143,5 @@ Skenario untuk menjalankan *Mistral 7B / Llama-3 8B* terkuantisasi (Q4_K_M) pada
 | 3 model terpisah | 1 model multi-task | Maintainability; ganti/upgrade satu model tanpa retrain semuanya |
 | Event-based logging | Timing dari stream | Tahan lag; metrik dapat diaudit dari database |
 | Rule-based phase dulu | Langsung deep learning | Hemat waktu MVP; upgrade path jelas; keputusan berbasis cost-benefit |
-| SQLite | PostgreSQL | Cukup untuk demo single-writer; migrasi = roadmap, bukan kebutuhan sekarang |
+| SQLite (dengan WAL Mode) | PostgreSQL / SQLAlchemy | Untuk Edge Server (Tier 2), instalasi PostgreSQL memberatkan proses *deployment* di remote area. SQLite yang dioptimasi dengan Write-Ahead Logging (WAL) dapat menghandle *concurrency* puluhan stream tanpa overhead sysadmin (Zero-Config). |
 | bi-agent service terpisah | Gabung ke api | Isolasi dependensi + kejujuran arsitektur tier |
