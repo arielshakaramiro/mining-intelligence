@@ -642,3 +642,63 @@ With this, MineTrack AI v1.0 is officially complete! 🎉
 Check out the architectural decision in the attached diagrams.
 
 #SoftwareEngineering #EdgeAI #Database #SQLite #PostgreSQL #SystemArchitecture #TechDebt
+
+---
+
+## 🤖 Minggu [TBD]: Berevolusi Menjadi GenAI Hybrid Multi-Agent (RAG + SQL)
+
+### 💡 Cara Pembuatan Aset Visual & Instruksi Demo
+Aset yang ideal adalah **Screen Recording** dari UI Chat (Atau tangkapan layar terminal *backend log*) yang membuktikan "Chain of Thought" dari *ReAct Agent*.
+1. Pastikan dokumen `data/docs/sop_keselamatan.txt` sudah ada.
+2. Jalankan ingestion RAG sekali: `python services/bi-agent/tools/ingest_docs.py` (Pastikan *FAISS index* terbuat).
+3. **Skenario Rekaman (Chat UI):**
+   - **Pertanyaan 1:** "Berapa rata-rata cycle time excavator hari ini?" (Tunjukkan log *backend* di sebelah kanan bahwa Agent menggunakan `SQL_Database`).
+   - **Pertanyaan 2:** "Jika terjadi pelanggaran tidak memakai rompi untuk pertama kali, apa sanksi menurut SOP?" (Tunjukkan log *backend* bahwa Agent memutuskan beralih menggunakan `SOP_Retriever` / RAG).
+   - **Pertanyaan 3 (Hybrid):** "Berapa banyak pelanggaran tidak pakai helm bulan ini, dan berapakah denda sanksi administratifnya jika itu pelanggaran kedua?" (Tunjukkan Agent menggunakan *kedua tools* secara berurutan untuk menjawab 1 *prompt*).
+4. Upload video atau tangkapan layar log terminal (ReAct *thought process*) tersebut.
+
+### Versi Bahasa Indonesia
+**Judul:** Membangun "Karyawan Digital" yang mengerti Angka (SQL) dan Kebijakan (RAG).
+**Caption:**
+Ini adalah tahap akhir (*masterpiece*) dari pengembangan MineTrack AI saya.
+
+Hingga minggu lalu, sistem saya hanya bisa menjawab pertanyaan kuantitatif dari *Database* seperti: *"Berapa jam ekskavator X menganggur hari ini?"* (Text-to-SQL).
+Namun di lapangan, eksekutif atau manajer tidak hanya bicara soal angka. Mereka mengkombinasikannya dengan kebijakan: *"Ada berapa pelanggaran helm hari ini, dan apa sanksi SOP-nya untuk pelanggaran kedua?"*
+
+Oleh karena itu, saya meng- *upgrade* arsitektur agen LLM saya menjadi **Hybrid Multi-Tool ReAct Agent**.
+Sekarang, Agen saya dibekali oleh dua alat (*Tools*):
+1. **SQLDatabaseToolkit:** Untuk menyisir metrik jutaan data operasional (Structured Data).
+2. **SOP Retriever (RAG):** Menggunakan basis data vektor (FAISS lokal) untuk memindai pedoman keselamatan kerja (*Unstructured Data*).
+
+*The magic part?* Agen dibiarkan "berpikir" sendiri untuk memutuskan alat mana yang akan dipakai berdasarkan pertanyaan (*Zero-Shot ReAct*). Dalam beberapa kasus, agen akan menggunakan kedua alat secara bergantian untuk menyatukan sebuah laporan utuh.
+
+Dan hal terbaiknya? Proses Retrieval-Augmented Generation (RAG) ini menggunakan model *embedding* `all-MiniLM-L6-v2` yang 100% berjalan *offline* tanpa memanggil API pihak ketiga mana pun. Industri ekstraktif amat peduli dengan keamanan data operasionalnya.
+
+Saya sangat merekomendasikan siapapun yang belajar GenAI untuk tidak hanya terpaku pada "Chatbot RAG PDF" dasar. Coba gabungkan RAG dan Text-to-SQL dalam satu *Agent*, karena *enterprise* memiliki data terstruktur dan tak terstruktur.
+
+Terima kasih sudah mengikuti seri MineTrack AI! 🚀
+
+#GenAI #LLM #LangChain #RAG #SQL #ArtificialIntelligence #SoftwareEngineering #MineTrackAI
+
+### English Version
+**Title:** Building a "Digital Employee" that understands Numbers (SQL) and Policies (RAG).
+**Caption:**
+This is the final stage (*masterpiece*) of my MineTrack AI development journey.
+
+Until last week, my system could only answer quantitative questions from the Database like: *"How many hours did Excavator X idle today?"* (Text-to-SQL).
+However, in the real world, site managers don't just ask for raw numbers. They combine it with policies: *"How many hardhat violations occurred today, and what is the SOP penalty if it's their second offense?"*
+
+To solve this, I upgraded my LLM architecture into a **Hybrid Multi-Tool ReAct Agent**.
+Now, my Agent is equipped with two primary Tools:
+1. **SQLDatabaseToolkit:** To comb through millions of rows of operational metrics (Structured Data).
+2. **SOP Retriever (RAG):** Powered by a local vector database (FAISS) to scan corporate safety manuals and guidelines (Unstructured Data).
+
+*The magic part?* The Agent uses its own "Chain of Thought" to decide which tool to use based on the user's prompt (*Zero-Shot ReAct*). In some complex scenarios, the agent will sequence both tools to synthesize a comprehensive report.
+
+And the best part? This Retrieval-Augmented Generation (RAG) process runs entirely *offline* using the `all-MiniLM-L6-v2` embedding model. It doesn't ping any external APIs. Heavy industries care deeply about operational data security.
+
+I highly recommend anyone learning GenAI to step beyond the basic "PDF RAG Chatbot". Try combining RAG and Text-to-SQL into a single *Multi-Tool Agent*, because real enterprises operate on both structured and unstructured data.
+
+Thank you for following the MineTrack AI series! 🚀
+
+#GenAI #LLM #LangChain #RAG #SQL #ArtificialIntelligence #SoftwareEngineering #MineTrackAI
