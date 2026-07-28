@@ -520,3 +520,62 @@ Check out the head-to-head evaluation and end-to-end pipeline demo in the attach
 * Aset video demo komparasi berhasil di-render di `data/output/phase_demo_rule.mp4` dan `data/output/phase_demo_ml.mp4`.
 * Hasil terminal komparasi divalidasi dan di-screenshot (ML 77.9% vs Rule-based 37.6%).
 * Keduanya siap untuk dipublikasikan sebagai materi portfolio.
+
+---
+
+## 🔒 Minggu [TBD]: Privasi Data Maksimal (BI Agent 100% Offline via Local LLM)
+
+### 💡 Cara Pembuatan Aset Visual & Instruksi Demo
+Aset yang dibutuhkan adalah **Screen Recording** yang menunjukkan sistem bertanya pada AI dan merespons secara lokal, dibarengi bukti bahwa koneksi internet terputus (opsional).
+1. Pastikan Docker *container* Ollama berjalan: `docker compose --profile bi up -d`. Ini akan otomatis mengunduh model *Mistral* atau *Llama-3*.
+2. Pastikan file `.env` diisi: `USE_LOCAL_LLM=true` (menghiraukan `GEMINI_API_KEY`).
+3. **Screen Recording:**
+   - **(0:00 - 0:10):** Buka Dashboard MineTrack AI. Tunjukkan mematikan koneksi internet (Matikan WiFi laptop).
+   - **(0:10 - 0:30):** Masuk ke tab "Ask AI" (BI Agent). Ketik pertanyaan *natural language*: "Berapa pelanggaran APD yang terjadi hari ini?".
+   - **(0:30 - 0:45):** Perlihatkan terminal *backend* (API/Docker logs) yang merespons lewat `http://ollama:11434` dan memanggil `ChatOllama`.
+   - **(0:45 - 1:00):** Tunjukkan teks *Chat UI* berhasil menjawab pertanyaan dengan angka akurat beserta *query SQL* yang digenerasi secara lokal.
+4. Upload Video Screen Recording ini di LinkedIn.
+
+### Versi Bahasa Indonesia
+**Judul:** Privasi Data Korporat: Menjalankan LLM 100% Offline di Edge Server
+**Caption:**
+Salah satu pertanyaan terbesar ketika menawarkan solusi Generative AI ke industri (seperti Pertambangan) adalah: *"Apakah data produksi harian kami dikirim ke Cloud eksternal (OpenAI/Google)?"*
+
+Di fase terbaru MineTrack AI, saya menjawabnya dengan arsitektur **Offline-First yang Paripurna**.
+Saya memutus ketergantungan *Business Intelligence (BI) Agent* saya dari Cloud API (Gemini/GPT) dan merancang infrastruktur agar dapat menjalankan **Local LLM (Ollama dengan model Mistral / Llama 3)** sepenuhnya di dalam jaringan lokal perusahaan (*On-Premise*).
+
+Tantangan utamanya? **Sizing & Resource Constraint.**
+Menjalankan *Text-to-SQL Agent* butuh nalar komputasi yang tinggi. Mengirim model raksasa ke server Edge adalah mustahil. 
+
+*Workaround*-nya:
+1. Saya menggunakan **kuantisasi 4-bit (Q4_K_M)** untuk memeras memori. Model yang tadinya memakan >16 GB kini muat di RAM ~5-6 GB.
+2. Dengan kebutuhan tersebut, server tambang lokal yang menggunakan GPU *entry-level* seperti RTX 3060/4060 12GB VRAM sudah cukup untuk melakukan *Full Offload* LLM dan memproses instruksi SQL pada kecepatan >40 *tokens per second* (Sangat responsif untuk *real-time chat*).
+3. Agen LangChain saya sambungkan ke *container* Docker Ollama lokal. 
+
+Sekarang, manajer operasional dapat mengajukan pertanyaan seperti *"Unit ekskavator mana yang idle terlama?"* — Agent akan men-generate SQL, menarik data analitik dari *Computer Vision tracker*, dan merangkum jawabannya. Semua itu tanpa butuh satu *byte* internet satelit pun. Privasi industri 100% aman. 🔒
+
+Cek demonya saat laptop dimatikan Wi-Finya di bawah ini! 👇
+
+#OfflineFirst #LocalLLM #Ollama #LangChain #DataPrivacy #GenerativeAI #MineTrackAI
+
+### English Version
+**Title:** Corporate Data Privacy: Running an LLM 100% Offline on an Edge Server
+**Caption:**
+One of the biggest concerns when offering Generative AI solutions to heavy industries (like Mining) is: *"Is our daily production data being sent to external Cloud APIs (OpenAI/Google)?"*
+
+In the latest phase of MineTrack AI, I solved this by building an **Ultimate Offline-First Architecture**.
+I disconnected my Business Intelligence (BI) Agent from Cloud APIs and reconfigured the infrastructure to run a **Local LLM (Ollama with Mistral / Llama 3)** entirely on the company's local network (*On-Premise*).
+
+The main challenge? **Sizing & Resource Constraints.**
+Running a Text-to-SQL Agent requires high computational reasoning. Deploying giant models to Edge servers is practically impossible.
+
+My workaround:
+1. I used **4-bit Quantization (Q4_K_M)** to squeeze the memory footprint. A model that originally required >16 GB now comfortably sits in ~5-6 GB of RAM.
+2. With this constraint, a local mining server running an entry-level GPU like an RTX 3060/4060 (12GB VRAM) is more than enough to execute a *Full Offload* and process SQL instructions at >40 tokens per second (highly responsive for real-time chat).
+3. I wired the LangChain agent straight into the local Ollama Docker container.
+
+Now, site managers can ask questions like *"Which excavator unit was idle the longest?"* — The Agent generates the SQL, pulls analytical data from the Computer Vision tracker, and summarizes the answer. All without needing a single byte of satellite internet. 100% industrial data privacy. 🔒
+
+Check out the demo showing it working with my laptop's Wi-Fi completely turned off! 👇
+
+#OfflineFirst #LocalLLM #Ollama #LangChain #DataPrivacy #GenerativeAI #MineTrackAI
