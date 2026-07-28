@@ -1,30 +1,43 @@
-/** Tema: Mining Futuristic Tech / Cyber-Industrial */
+/** Tema: Pure Monochromatic Sci-Fi Terminal (Cyan) */
 export default {
   content: ["./index.html", "./src/**/*.{js,jsx}"],
   theme: {
     extend: {
       colors: {
-        "bg-primary": "#050505",       // Hitam pekat absolut
-        "bg-secondary": "#111114",     // Carbon dark
-        "bg-panel": "#1A1A1F",         // Slightly lighter untuk panel dalam
-        "accent-warn": "#FACC15",      // Yellow Excavator / Neon Yellow
-        "accent-active": "#00F0FF",    // Cyber Cyan
-        "accent-critical": "#FF3366",  // Crimson Red
-        "text-primary": "#F8FAFC",     // White
-        "text-muted": "#94A3B8",       // Slate 400
-        "border-glow": "rgba(0, 240, 255, 0.3)", // Cyan glow
+        "bg-primary": "#03080A",       // Hitam kebiruan sangat gelap (void)
+        "bg-secondary": "#061215",     // Latar panel
+        "bg-panel": "#0A1D24",         // Hover panel
+
+        /* SEMUA accent diganti 1 warna: Cyber Cyan murni */
+        "accent-base": "#00F0FF",
+        "accent-dim": "rgba(0, 240, 255, 0.15)",
+        "accent-mid": "rgba(0, 240, 255, 0.4)",
+
+        "text-primary": "#00F0FF",     // Default text is Cyan
+        "text-bright": "#FFFFFF",      // White untuk value angka utama (opsional)
+        "text-muted": "rgba(0, 240, 255, 0.5)", // Cyan pudar
       },
       fontFamily: {
         'mono': ['"JetBrains Mono"', '"Fira Code"', 'monospace'],
-        'sans': ['"Inter"', 'system-ui', 'sans-serif'],
+        'sans': ['"JetBrains Mono"', 'monospace'], // Paksa monospace di mana-mana
       },
       boxShadow: {
-        'neon': '0 0 10px rgba(0, 240, 255, 0.2), inset 0 0 5px rgba(0, 240, 255, 0.1)',
-        'neon-warn': '0 0 10px rgba(250, 204, 21, 0.2), inset 0 0 5px rgba(250, 204, 21, 0.1)',
-        'neon-critical': '0 0 10px rgba(255, 51, 102, 0.2), inset 0 0 5px rgba(255, 51, 102, 0.1)',
+        'neon': '0 0 10px rgba(0, 240, 255, 0.3), inset 0 0 5px rgba(0, 240, 255, 0.1)',
+        'neon-strong': '0 0 20px rgba(0, 240, 255, 0.6), inset 0 0 10px rgba(0, 240, 255, 0.2)',
       },
       backgroundImage: {
-        'grid-pattern': 'linear-gradient(to right, #1f2937 1px, transparent 1px), linear-gradient(to bottom, #1f2937 1px, transparent 1px)',
+        'grid-pattern': 'linear-gradient(to right, rgba(0,240,255,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,240,255,0.05) 1px, transparent 1px)',
+        'scanline': 'linear-gradient(to bottom, rgba(0,240,255,0), rgba(0,240,255,0.05) 50%, rgba(0,240,255,0))',
+      },
+      animation: {
+        'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+        'scan': 'scan 4s linear infinite',
+      },
+      keyframes: {
+        scan: {
+          '0%': { transform: 'translateY(-100%)' },
+          '100%': { transform: 'translateY(100vh)' }
+        }
       }
     },
   },
