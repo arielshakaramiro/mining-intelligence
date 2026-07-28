@@ -1,0 +1,8 @@
+# Training only — terpisah dari runtime image (TIDAK masuk image produksi)
+ultralytics==8.4.104
+torch==2.4.1
+torchvision==0.19.1
+onnx==1.16.2
+matplotlib==3.9.2
+# Untuk download dataset ACID (CC0) di notebooks/train_excavator.ipynb
+roboflow==1.1.48

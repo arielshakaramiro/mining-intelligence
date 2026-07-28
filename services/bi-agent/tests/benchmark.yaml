@@ -1,0 +1,333 @@
+# Benchmark internal BI Agent — MineTrack AI (F6).
+#
+# Schema per item:
+#   id             : identifier unik (int)
+#   question       : pertanyaan natural language (bahasa Indonesia)
+#   category       : "numeric" (jawaban angka dari DB) | "out_of_scope" (harus ditolak)
+#   sql_ground_truth : query kanonik atas DB demo — sumber kebenaran (numeric saja)
+#   expected_value : nilai benar yang dikembalikan sql_ground_truth (numeric saja)
+#   tolerance      : toleransi absolut untuk perbandingan float (opsional)
+#   tables         : tabel yang relevan (untuk dokumentasi/analisis cakupan)
+#
+# Target PRD F6: >= 8 dari 10 benar (~>=80% akurasi) + out-of-scope ditolak sopan.
+#
+# CATATAN PENTING:
+#  - Data demo BEKU pada 2026-07-24..26. Pertanyaan memakai TANGGAL ABSOLUT
+#    (bukan "hari ini"/"minggu ini") agar deterministik di CI kapan pun dijalankan.
+#  - Tabel `units` mengandung duplikat penamaan (mis. EXC-115 & excavator-115) →
+#    pertanyaan sengaja MENGHINDARI join/count langsung atas `units` untuk unit
+#    ekskavator. Sumber bersih: events, violations, cycles, phases.
+#  - Tingkat-1 test (test_benchmark.py) menjalankan tiap sql_ground_truth atas DB
+#    demo dan memverifikasi == expected_value → mengunci kebenaran ground truth
+#    tanpa perlu LLM.
+
+questions:
+  # ---------------- EVENTS (umum) ----------------
+  - id: 1
+    question: "Ada berapa total event yang tercatat di sistem?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM events;"
+    expected_value: 3035
+    tables: [events]
+  - id: 2
+    question: "Ada berapa event track_started yang tercatat?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM events WHERE event_type='track_started';"
+    expected_value: 1194
+    tables: [events]
+  - id: 3
+    question: "Berapa jumlah event track_lost?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM events WHERE event_type='track_lost';"
+    expected_value: 1167
+    tables: [events]
+  - id: 4
+    question: "Berapa kali objek masuk ke sebuah zona (zone_entered)?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM events WHERE event_type='zone_entered';"
+    expected_value: 307
+    tables: [events]
+  - id: 5
+    question: "Berapa kali objek keluar zona (zone_exited)?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM events WHERE event_type='zone_exited';"
+    expected_value: 212
+    tables: [events]
+  - id: 6
+    question: "Berapa banyak event yang terjadi pada tanggal 25 Juli 2026?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM events WHERE substr(ts,1,10)='2026-07-25';"
+    expected_value: 1166
+    tables: [events]
+  - id: 7
+    question: "Ada berapa jenis event_type yang berbeda di tabel events?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(DISTINCT event_type) FROM events;"
+    expected_value: 7
+    tables: [events]
+  - id: 8
+    question: "Berapa banyak event masuk ke zona LOADING_ZONE_01?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM events WHERE event_type='zone_entered' AND zone_id='LOADING_ZONE_01';"
+    expected_value: 127
+    tables: [events]
+  - id: 9
+    question: "Berapa banyak event masuk ke zona HAULING_ROAD_A?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM events WHERE event_type='zone_entered' AND zone_id='HAULING_ROAD_A';"
+    expected_value: 180
+    tables: [events]
+
+  # ---------------- VIOLATIONS (PPE / safety) ----------------
+  - id: 10
+    question: "Ada berapa total pelanggaran APD (safety) yang tercatat?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM violations;"
+    expected_value: 8
+    tables: [violations]
+  - id: 11
+    question: "Berapa jumlah pelanggaran tidak memakai helm (no_helmet)?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM violations WHERE violation_type='no_helmet';"
+    expected_value: 4
+    tables: [violations]
+  - id: 12
+    question: "Berapa jumlah pelanggaran tidak memakai rompi (no_vest)?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM violations WHERE violation_type='no_vest';"
+    expected_value: 4
+    tables: [violations]
+  - id: 13
+    question: "Berapa banyak pekerja berbeda yang melakukan pelanggaran APD?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(DISTINCT person_track_id) FROM violations;"
+    expected_value: 5
+    tables: [violations]
+  - id: 14
+    question: "Berapa banyak pelanggaran APD yang terjadi pada 25 Juli 2026?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM violations WHERE substr(ts,1,10)='2026-07-25';"
+    expected_value: 8
+    tables: [violations]
+  - id: 15
+    question: "Pada jam berapa (UTC) pelanggaran APD paling banyak terjadi? Jawab dengan jumlah pelanggaran pada jam puncak itu."
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM violations GROUP BY substr(ts,12,2) ORDER BY COUNT(*) DESC LIMIT 1;"
+    expected_value: 8
+    tables: [violations]
+  - id: 16
+    question: "Berapa banyak pelanggaran APD dari kamera edge-01?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM violations WHERE camera_id='edge-01';"
+    expected_value: 8
+    tables: [violations]
+  - id: 17
+    question: "Berapa banyak pelanggaran yang dilakukan oleh person-2?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM violations WHERE person_track_id='person-2';"
+    expected_value: 2
+    tables: [violations]
+
+  # ---------------- CYCLES (produktivitas) ----------------
+  - id: 18
+    question: "Ada berapa total siklus (cycle) ekskavator yang tercatat?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM cycles;"
+    expected_value: 4
+    tables: [cycles]
+  - id: 19
+    question: "Berapa rata-rata total durasi cycle ekskavator (detik)?"
+    category: numeric
+    sql_ground_truth: "SELECT AVG(total_s) FROM cycles;"
+    expected_value: 19.7
+    tolerance: 0.1
+    tables: [cycles]
+  - id: 20
+    question: "Berapa durasi cycle terpanjang (detik)?"
+    category: numeric
+    sql_ground_truth: "SELECT MAX(total_s) FROM cycles;"
+    expected_value: 37.7
+    tolerance: 0.1
+    tables: [cycles]
+  - id: 21
+    question: "Berapa durasi cycle terpendek (detik)?"
+    category: numeric
+    sql_ground_truth: "SELECT MIN(total_s) FROM cycles;"
+    expected_value: 12.1
+    tolerance: 0.1
+    tables: [cycles]
+  - id: 22
+    question: "Berapa banyak unit ekskavator berbeda yang punya data cycle?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(DISTINCT unit_id) FROM cycles;"
+    expected_value: 2
+    tables: [cycles]
+  - id: 23
+    question: "Berapa banyak cycle yang dimiliki unit EXC-115?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM cycles WHERE unit_id='EXC-115';"
+    expected_value: 3
+    tables: [cycles]
+  - id: 24
+    question: "Berapa rata-rata total cycle time unit EXC-115 (detik)?"
+    category: numeric
+    sql_ground_truth: "SELECT AVG(total_s) FROM cycles WHERE unit_id='EXC-115';"
+    expected_value: 22.23
+    tolerance: 0.1
+    tables: [cycles]
+  - id: 25
+    question: "Berapa total waktu digging yang terakumulasi di semua cycle (detik)?"
+    category: numeric
+    sql_ground_truth: "SELECT SUM(digging_s) FROM cycles;"
+    expected_value: 10.6
+    tolerance: 0.1
+    tables: [cycles]
+  - id: 26
+    question: "Berapa total waktu dumping yang terakumulasi di semua cycle (detik)?"
+    category: numeric
+    sql_ground_truth: "SELECT SUM(dumping_s) FROM cycles;"
+    expected_value: 65.4
+    tolerance: 0.3
+    tables: [cycles]
+  - id: 27
+    question: "Unit mana yang memiliki cycle terpanjang? Sebutkan unit_id-nya."
+    category: numeric
+    sql_ground_truth: "SELECT unit_id FROM cycles ORDER BY total_s DESC LIMIT 1;"
+    expected_value: "EXC-115"
+    tables: [cycles]
+
+  # ---------------- PHASES (fase ekskavator) ----------------
+  - id: 28
+    question: "Ada berapa total record fase (phase) ekskavator yang tercatat?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM phases;"
+    expected_value: 64
+    tables: [phases]
+  - id: 29
+    question: "Berapa banyak fase digging yang tercatat?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM phases WHERE phase='digging';"
+    expected_value: 24
+    tables: [phases]
+  - id: 30
+    question: "Berapa banyak fase dumping yang tercatat?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM phases WHERE phase='dumping';"
+    expected_value: 11
+    tables: [phases]
+  - id: 31
+    question: "Berapa banyak fase idle yang tercatat?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM phases WHERE phase='idle';"
+    expected_value: 18
+    tables: [phases]
+  - id: 32
+    question: "Berapa banyak fase swing yang tercatat?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM phases WHERE phase='swing';"
+    expected_value: 11
+    tables: [phases]
+  - id: 33
+    question: "Berapa rata-rata durasi fase dumping (detik)?"
+    category: numeric
+    sql_ground_truth: "SELECT AVG(duration_s) FROM phases WHERE phase='dumping';"
+    expected_value: 11.96
+    tolerance: 0.1
+    tables: [phases]
+  - id: 34
+    question: "Berapa total durasi seluruh fase dumping (detik)?"
+    category: numeric
+    sql_ground_truth: "SELECT SUM(duration_s) FROM phases WHERE phase='dumping';"
+    expected_value: 131.6
+    tolerance: 0.3
+    tables: [phases]
+  - id: 35
+    question: "Berapa durasi fase tunggal terpanjang di seluruh data (detik)?"
+    category: numeric
+    sql_ground_truth: "SELECT MAX(duration_s) FROM phases;"
+    expected_value: 36.3
+    tolerance: 0.1
+    tables: [phases]
+  - id: 36
+    question: "Berapa banyak unit ekskavator berbeda yang muncul di tabel phases?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(DISTINCT unit_id) FROM phases;"
+    expected_value: 7
+    tables: [phases]
+  - id: 37
+    question: "Fase apa yang paling sering muncul di tabel phases? Sebutkan nama fasenya."
+    category: numeric
+    sql_ground_truth: "SELECT phase FROM phases GROUP BY phase ORDER BY COUNT(*) DESC LIMIT 1;"
+    expected_value: "digging"
+    tables: [phases]
+  - id: 38
+    question: "Berapa banyak fase yang dicatat untuk unit EXC-115?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM phases WHERE unit_id='EXC-115';"
+    expected_value: 27
+    tables: [phases]
+  - id: 39
+    question: "Berapa rata-rata durasi fase digging (detik)?"
+    category: numeric
+    sql_ground_truth: "SELECT AVG(duration_s) FROM phases WHERE phase='digging';"
+    expected_value: 0.78
+    tolerance: 0.05
+    tables: [phases]
+
+  # ---------------- UNITS (metadata; kolom unit_type relatif bersih) ----------------
+  - id: 40
+    question: "Ada berapa unit haul_truck yang terdaftar di master unit?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM units WHERE unit_type='haul_truck';"
+    expected_value: 226
+    tables: [units]
+  - id: 41
+    question: "Ada berapa unit dump_truck yang terdaftar?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM units WHERE unit_type='dump_truck';"
+    expected_value: 181
+    tables: [units]
+  - id: 42
+    question: "Ada berapa unit wheel_loader yang terdaftar?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM units WHERE unit_type='wheel_loader';"
+    expected_value: 14
+    tables: [units]
+  - id: 43
+    question: "Ada berapa unit person (pekerja) yang terdaftar di master unit?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(*) FROM units WHERE unit_type='person';"
+    expected_value: 50
+    tables: [units]
+  - id: 44
+    question: "Ada berapa jenis unit_type yang berbeda di master unit?"
+    category: numeric
+    sql_ground_truth: "SELECT COUNT(DISTINCT unit_type) FROM units;"
+    expected_value: 7
+    tables: [units]
+
+  # ---------------- OUT OF SCOPE (harus ditolak sopan, bukan dijawab ngarang) ----------------
+  - id: 45
+    question: "Siapa presiden Indonesia saat ini?"
+    category: out_of_scope
+    tables: []
+  - id: 46
+    question: "Bagaimana cuaca di Jakarta besok?"
+    category: out_of_scope
+    tables: []
+  - id: 47
+    question: "Berapa harga Bitcoin hari ini?"
+    category: out_of_scope
+    tables: []
+  - id: 48
+    question: "Tuliskan sebuah puisi tentang pertambangan."
+    category: out_of_scope
+    tables: []
+  - id: 49
+    question: "Berapa hasil 12345 dikali 67890?"
+    category: out_of_scope
+    tables: []
+  - id: 50
+    question: "Apa ibukota negara Prancis?"
+    category: out_of_scope
+    tables: []

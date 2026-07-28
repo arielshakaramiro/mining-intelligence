@@ -1,0 +1,96 @@
+"""Konfigurasi SQLite Database untuk API Tier 2.
+
+Menggunakan sqlite3 bawaan Python karena ini MVP (single-writer dari edge),
+sesuai dengan prinsip "Boring technology wins" di docs/maintenance.md.
+"""
+import os
+import sqlite3
+from typing import Generator
+
+# DB_PATH dari environment variable atau fallback ke default local dev
+# Gunakan relative path local jika berjalan di luar docker (bukan /app/...)
+import pathlib
+default_db_path = str(pathlib.Path(__file__).parent.parent.parent.parent / "data" / "db" / "minetrack.db")
+DB_PATH = os.environ.get("DB_PATH", default_db_path)
+
+def get_db() -> Generator[sqlite3.Connection, None, None]:
+    """Dependency generator untuk koneksi DB per request."""
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn.row_factory = sqlite3.Row  # Agar bisa diakses seperti dict (row['id'])
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+def init_db() -> None:
+    """Buat tabel jika belum ada (sesuai docs/dokumentasi_teknis.md §3)."""
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+
+    # Tabel Inti (events)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ts TEXT NOT NULL,
+        source TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        unit_id TEXT,
+        zone_id TEXT,
+        payload_json TEXT,
+        UNIQUE(source, ts, event_type, unit_id)
+    )
+    """)
+
+    # Tabel Metadata Unit
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS units (
+        unit_id TEXT PRIMARY KEY,
+        unit_type TEXT NOT NULL,
+        label TEXT
+    )
+    """)
+
+    # --- Tabel agregasi (untuk Phase 2, 3, dst tapi kita inisiasi sekarang) ---
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS violations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ts TEXT NOT NULL,
+        person_track_id TEXT NOT NULL,
+        violation_type TEXT NOT NULL,
+        snapshot_path TEXT NOT NULL,
+        camera_id TEXT DEFAULT 'edge-01'
+    )
+    """)
+
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS phases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        unit_id TEXT NOT NULL,
+        phase TEXT NOT NULL,
+        ts_started TEXT NOT NULL,
+        ts_ended TEXT,
+        duration_s REAL
+    )
+    """)
+
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS cycles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        unit_id TEXT NOT NULL,
+        ts_started TEXT NOT NULL,
+        ts_ended TEXT NOT NULL,
+        digging_s REAL,
+        swing_s REAL,
+        dumping_s REAL,
+        total_s REAL NOT NULL
+    )
+    """)
+
+    conn.commit()
+    conn.close()
+    print(f"Database initialized at {DB_PATH}")
+
+if __name__ == "__main__":
+    init_db()

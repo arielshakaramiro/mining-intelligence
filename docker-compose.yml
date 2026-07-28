@@ -1,0 +1,47 @@
+services:
+  edge-inference:
+    build: ./services/edge-inference
+    # Simulasi constraint hardware edge-class (lihat docs/Arsitektur.md §7)
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+    volumes:
+      - ./data/videos:/app/videos
+      - ./data/output:/app/output
+      - ./models:/app/models
+    env_file: .env
+
+  api:
+    build: ./services/api
+    ports:
+      - "8000:8000"
+    depends_on:
+      - edge-inference
+    volumes:
+      - ./data:/app/data
+    env_file: .env
+
+  dashboard:
+    build: ./services/dashboard
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8000
+
+  # Tier 3 — reasoning layer (F6). Diimplementasikan Minggu 10 (MILESTONES.md).
+  # Pakai profile agar `docker compose up` tetap jalan sebelum service ini siap.
+  # Jalankan dengan: docker compose --profile bi up
+  bi-agent:
+    build: ./services/bi-agent
+    profiles: ["bi"]
+    ports:
+      - "8100:8100"
+    depends_on:
+      - api
+    volumes:
+      - ./data/db:/app/db:ro   # read-only mount — guardrail level filesystem
+    env_file: .env

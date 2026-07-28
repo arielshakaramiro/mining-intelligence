@@ -1,0 +1,47 @@
+# Ambang heuristik Phase Classifier (rule-based) — MineTrack AI Fase 3 (F5)
+# Referensi sinyal: docs/Arsitektur.md §3.
+#
+# Semua durasi dalam DETIK, jarak dalam PIKSEL (relatif resolusi video sampel),
+# aspect ratio & IoU tanpa satuan (0.0–1.0). Nilai bisa dituning tanpa sentuh kode.
+#
+# Empat fase yang dibedakan: digging | swing | dumping | idle
+# Logika ringkas:
+#   - dumping : bbox ekskavator overlap signifikan dengan bbox truk (IoU tinggi)
+#   - swing   : centroid & aspect-ratio bbox berubah cepat (arm berputar)
+#   - digging : posisi relatif stabil TAPI ada gerakan kecil periodik (arm naik-turun)
+#   - idle    : posisi sangat stabil, nyaris tanpa gerakan, dalam durasi cukup lama
+
+# --- Ambang deteksi DUMPING (interaksi dengan truk) ---
+dumping:
+  # IoU minimum antara bbox ekskavator dan bbox truk untuk dianggap sedang menuang
+  min_iou_with_truck: 0.10
+  # Durasi minimum overlap agar tidak terpicu oleh persinggungan sesaat
+  min_duration_s: 2.0
+
+# --- Ambang deteksi SWING (ayunan arm) ---
+swing:
+  # Perpindahan centroid minimum (piksel) antar frame untuk dianggap bergerak cepat
+  min_centroid_delta_px: 8.0
+  # Perubahan aspect ratio minimum (|Δ w/h|) yang menandakan arm berputar
+  min_aspect_ratio_delta: 0.08
+
+# --- Ambang deteksi DIGGING (menggali di tempat) ---
+digging:
+  # Gerakan kecil: centroid bergerak, tapi di bawah ambang swing
+  min_centroid_delta_px: 2.0
+  # Batas atas gerakan agar tidak tertukar dengan swing
+  max_centroid_delta_px: 8.0
+
+# --- Ambang deteksi IDLE (diam) ---
+idle:
+  # Di bawah gerakan ini dianggap diam total
+  max_centroid_delta_px: 2.0
+  # Durasi minimum diam agar dicatat sebagai idle (bukan jeda antar-fase)
+  min_duration_s: 3.0
+
+# --- Parameter umum ---
+general:
+  # Jumlah frame history yang dipakai untuk menghitung rata-rata gerakan (smoothing)
+  smoothing_window: 5
+  # Idle di bawah durasi ini tidak memutus satu cycle (lihat IDLE_GAP_MAX di .env)
+  idle_gap_max_s: 20
