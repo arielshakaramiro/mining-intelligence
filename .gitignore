@@ -21,6 +21,7 @@ data/videos/*
 data/output/*
 data/db/*
 data/phase_dataset/
+data/yolo_dataset/
 data/phase_dataset.zip
 data/*.zip
 models/*

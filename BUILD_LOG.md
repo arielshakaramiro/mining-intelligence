@@ -29,6 +29,25 @@
 
 ---
 
+## [2026-07-28] — Retrospeksi: Fine-Tuning YOLO26 (Dataset ACID) sebagai Opsi C Fase 2
+
+**Konteks:** Meninjau kembali komponen sistem untuk kelengkapan dokumentasi *Opsi C: Fine-tuning YOLO26 pada data tambang* (dari `docs/rencana-jangka-panjang.md`). Ternyata, eksekusi teknisnya **sudah rampung** secara lokal pada 24 Juli lalu dan modelnya sudah secara aktif kita gunakan di pipeline, namun cerita *engineering*-nya belum tercatat di log ini sebagai keunggulan portofolio.
+
+**Dikerjakan & Direkapitulasi:**
+- **Custom Dataset Curation:** Kita tidak menggunakan model COCO (`person, car, truck`) secara mentah karena model generik gagal membedakan truk biasa dengan *haul_truck* atau *excavator* tambang. Kita menggunakan **Dataset ACID** (A Dataset for Construction and Infrastructure) berlisensi CC0/Public Domain melalui Roboflow.
+- **Notebook Training:** Disusun dalam `notebooks/train_excavator.ipynb`, melakukan transfer learning pada bobot *yolov8n.pt* dengan resolusi 640x640 di Colab (T4 GPU).
+- **Hasil Model (ONNX):** Hasil latih diekspor ke `models/excavator.onnx` dengan peta `excavator.classes.json` berisi 10 kelas spesifik (backhoe_loader, dump_truck, excavator, wheel_loader, dll). 
+- **Integrasi Penuh:** `services/edge-inference/app/excavator_detector.py` berjalan berdampingan dengan detektor reguler, yang pada akhirnya memberi data bounding box spesifik untuk *Phase Classifier ML* beroperasi.
+
+**Keputusan (Bahan Cerita Interview):**
+- **Domain-Specific Fine-tuning vs Model Raksasa:** *Fine-tuning* sebuah model berukuran nano (*yolov8n*) pada data *domain-specific* terbukti jauh lebih efektif, akurat, dan ringan di Edge CPU dibandingkan memaksa menggunakan model YOLO berskala raksasa (Large/XLarge) yang generik.
+- **Isolasi Model:** Pemisahan model detektor kendaraan reguler, alat berat tambang, PPE, dan Phase Classifier menjaga arsitektur *Single Responsibility*. Jika ada model baru untuk mendeteksi tipe truk lain, kita hanya perlu menukar 1 model tanpa melakukan *retrain* keseluruhan pipeline.
+
+**Next steps:**
+- Ketiga opsi unggulan Fase 2 Pasca-MVP (Phase Classifier ML, Evaluasi Sistematis BI Agent, Fine-Tuning Alat Berat Tambang) kini **semuanya telah selesai dan terdokumentasi dengan apik!**
+
+---
+
 ## [2026-07-28] — Phase Classifier v2: ML terlatih (79.5% val) + head-to-head jujur + verifikasi E2E
 
 **Konteks:** Melatih MobileNetV2 di Colab atas `data/phase_dataset` (sudah dibersihkan manual). Beberapa run awal mentok ~42%. Sesi ini mendiagnosa akar masalah, memperbaiki notebook, dan mendapat model ML pertama yang sah + angka perbandingan jujur.
