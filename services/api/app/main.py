@@ -8,8 +8,8 @@ import os
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import database, schemas
@@ -272,3 +272,83 @@ def get_cycles_summary(
         }
 
     return summary
+
+
+# --- Live Feed (Simulated) — streaming video hasil inferensi (F1-F5 visual) ---
+# CATATAN KEJUJURAN (CLAUDE.md §3): ini BUKAN RTSP live dari kamera, melainkan
+# video yang SUDAH diproses pipeline edge (sudah ada bbox + label). RTSP live
+# ada di CUT_LIST/roadmap. Endpoint ini hanya melayani file dari data/output.
+
+# Whitelist feed yang boleh diakses (cegah path traversal + hanya aset demo).
+_LIVE_FEEDS = {
+    "phase": {"file": "phase_demo_ml.mp4", "label": "Phase Detection (ML)"},
+    "phase_rule": {"file": "phase_demo_rule.mp4", "label": "Phase Detection (Rule)"},
+    "ppe": {"file": "ppe_demo.mp4", "label": "PPE Compliance"},
+    "tracking": {"file": "tracked_mining.mp4", "label": "Fleet Tracking"},
+}
+
+
+def _output_dir():
+    import pathlib
+    return pathlib.Path(__file__).parent.parent.parent.parent / "data" / "output"
+
+
+@app.get("/live/feeds")
+def list_live_feeds() -> list[dict[str, str]]:
+    """Daftar feed simulasi yang tersedia (hanya yang file-nya ada)."""
+    out = _output_dir()
+    available = []
+    for key, meta in _LIVE_FEEDS.items():
+        if (out / meta["file"]).exists():
+            available.append({"id": key, "label": meta["label"]})
+    return available
+
+
+@app.get("/live/stream/{feed_id}")
+def stream_live_feed(feed_id: str, request: Request):
+    """Stream video feed dengan dukungan HTTP Range (agar bisa play/seek di browser)."""
+    meta = _LIVE_FEEDS.get(feed_id)
+    if meta is None:
+        raise HTTPException(status_code=404, detail="Feed tidak dikenal")
+
+    file_path = _output_dir() / meta["file"]
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="File feed tidak ditemukan")
+
+    file_size = file_path.stat().st_size
+    range_header = request.headers.get("range")
+
+    # Tanpa Range: kirim seluruh file (fallback).
+    if range_header is None:
+        return FileResponse(path=file_path, media_type="video/mp4")
+
+    # Parse "bytes=start-end"
+    try:
+        units, _, range_spec = range_header.partition("=")
+        start_s, _, end_s = range_spec.partition("-")
+        start = int(start_s) if start_s else 0
+        end = int(end_s) if end_s else file_size - 1
+    except ValueError:
+        raise HTTPException(status_code=416, detail="Range tidak valid")
+
+    end = min(end, file_size - 1)
+    chunk_size = (end - start) + 1
+
+    def _iter_file():
+        with open(file_path, "rb") as f:
+            f.seek(start)
+            remaining = chunk_size
+            block = 1024 * 1024  # 1MB per chunk
+            while remaining > 0:
+                data = f.read(min(block, remaining))
+                if not data:
+                    break
+                remaining -= len(data)
+                yield data
+
+    headers = {
+        "Content-Range": f"bytes {start}-{end}/{file_size}",
+        "Accept-Ranges": "bytes",
+        "Content-Length": str(chunk_size),
+    }
+    return StreamingResponse(_iter_file(), status_code=206, headers=headers, media_type="video/mp4")

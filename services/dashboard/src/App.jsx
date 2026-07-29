@@ -4,19 +4,61 @@ import axios from 'axios';
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Cell, PieChart, Pie, Legend
 } from 'recharts';
-import { 
-  Activity, Clock, Truck, ShieldAlert, Cpu, HardHat, AlertTriangle, 
-  Image as ImageIcon, LineChart as ChartIcon, Zap, AlertOctagon, 
-  MessageSquare, Send, Hexagon, TerminalSquare 
+import {
+  Activity, Clock, Truck, ShieldAlert, Cpu, HardHat, AlertTriangle,
+  Image as ImageIcon, LineChart as ChartIcon, Zap, AlertOctagon,
+  MessageSquare, Send, Hexagon, TerminalSquare, Video, CheckCircle
 } from 'lucide-react';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 const BI_AGENT_URL = import.meta.env.VITE_BI_AGENT_URL || "http://localhost:8100";
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('fleet'); // 'fleet' | 'safety' | 'productivity' | 'askai'
+  const [activeTab, setActiveTab] = useState('live'); // 'live' | 'fleet' | 'safety' | 'productivity' | 'askai'
+  const [lang, setLang] = useState('en'); // 'id' | 'en'
+
+  // Kamus Penjelasan Fungsi Bisnis (Dua Bahasa)
+  const DESCRIPTIONS = {
+    "tracking": {
+      "id": "FLEET TRACKING: AI mendeteksi dan memberi ID unik pada setiap alat berat yang lewat. Fungsinya menggantikan GPS mahal untuk menghitung waktu aktif (utilization) dan posisi alat secara otomatis dari CCTV.",
+      "en": "FLEET TRACKING: AI detects and assigns a unique ID to passing heavy equipment. It replaces expensive GPS systems by automatically calculating active time (utilization) and positions via CCTV."
+    },
+    "ppe": {
+      "id": "PPE COMPLIANCE: AI memindai pekerja untuk memastikan mereka memakai Alat Pelindung Diri (Helm & Rompi). Sistem mencatat waktu & bukti foto untuk laporan audit Keselamatan dan Kesehatan Kerja (K3).",
+      "en": "PPE COMPLIANCE: AI scans workers to ensure they are wearing Personal Protective Equipment (Hardhats & Vests). The system records timestamps & photo evidence for Health, Safety, and Environment (HSE) audits."
+    },
+    "phase_rule": {
+      "id": "PHASE DETECTION (RULE-BASED): Menebak apa yang sedang dilakukan Ekskavator menggunakan aturan geometri sederhana. Ringan di komputer Edge, namun akurasinya kurang maksimal pada skenario kompleks.",
+      "en": "PHASE DETECTION (RULE-BASED): Guesses excavator current activity using simple geometry rules. Very lightweight for Edge computers, but lacks maximum accuracy in complex scenarios."
+    },
+    "phase": {
+      "id": "PHASE DETECTION (MACHINE LEARNING): Menggunakan Model Deep Learning khusus untuk mendeteksi gerakan (Confidence Score). Sangat penting bagi manajer tambang mengukur efisiensi 'Cycle Time' pengisian truk.",
+      "en": "PHASE DETECTION (MACHINE LEARNING): Uses a custom Deep Learning model to detect precise movement (via Confidence Score). Crucial for mine managers to measure truck-loading 'Cycle Time' efficiency."
+    },
+    "telemetry": {
+      "id": "FLEET TELEMETRY: Dasbor utama untuk memantau utilisasi (waktu aktif vs menganggur) seluruh armada secara real-time. Data murni ditarik dari hasil analisis Computer Vision di lapangan.",
+      "en": "FLEET TELEMETRY: The main dashboard to monitor real-time utilization (active vs idle time) for the entire fleet. Data is purely extracted from Computer Vision analytics on-site."
+    },
+    "cycles": {
+      "id": "PRODUCTIVITY CYCLES: Melacak waktu 'Loading' ekskavator. Jika waktu siklus melebihi ambang batas rata-rata, sistem mendeteksinya sebagai ANOMALI yang perlu diinvestigasi (masalah mesin/operator).",
+      "en": "PRODUCTIVITY CYCLES: Tracks excavator 'Loading' times. If a cycle duration exceeds the average threshold, the system flags it as an ANOMALY requiring investigation (machine/operator issues)."
+    },
+    "compliance": {
+      "id": "SAFETY COMPLIANCE: Rangkuman log pelanggaran keamanan (Helm & Rompi). Membantu petugas K3 memberikan tindakan disiplin yang berbasis data dan bukti valid (tanpa harus memantau monitor 24/7).",
+      "en": "SAFETY COMPLIANCE: Summary of safety violation logs (Hardhats & Vests). Empowers HSE officers to take data-driven disciplinary actions backed by solid photo evidence (no 24/7 manual monitoring needed)."
+    },
+    "omniagent": {
+      "id": "HYBRID OMNI-AGENT: Karyawan AI Anda. Tanyakan data kuantitatif (seperti performa) dan AI akan menggunakan SQL secara lokal. Tanyakan aturan perusahaan, dan AI akan membaca PDF Standar Operasional (RAG). 100% Offline.",
+      "en": "HYBRID OMNI-AGENT: Your AI Employee. Ask for quantitative data (performance) and it writes SQL locally. Ask for corporate rules, and it reads Standard Operating Procedures via RAG. 100% Offline & Private."
+    }
+  };
 
   // State
+  const [availableFeeds, setAvailableFeeds] = useState([]);
+  const [selectedFeed, setSelectedFeed] = useState('phase');
+  const [liveEvents, setLiveEvents] = useState([]);
+  const [selectedEvidence, setSelectedEvidence] = useState(null); // URL gambar untuk Modal HUD
+
   const [units, setUnits] = useState([]);
   const [selectedUnit, setSelectedUnit] = useState(null);
   const [analytics, setAnalytics] = useState(null);
@@ -37,12 +79,39 @@ export default function App() {
   const chatEndRef = useRef(null);
 
   useEffect(() => {
+    const fetchFeeds = async () => {
+      try {
+        const res = await axios.get(`${API_BASE_URL}/live/feeds`);
+        setAvailableFeeds(res.data);
+      } catch (err) { console.error("Gagal fetch feeds:", err); }
+    };
+    fetchFeeds();
+  }, []);
+
+  // Polling events dummy untuk memberi kesan "live ticker" (Opsi B)
+  useEffect(() => {
+    if (activeTab !== 'live') return;
+    let interval = setInterval(async () => {
+      try {
+        const res = await axios.get(`${API_BASE_URL}/events`);
+        // Ambil 30 event terbaru untuk ticker agar bisa discroll
+        setLiveEvents(res.data.slice(0, 30));
+      } catch (err) {}
+    }, 2000);
+    return () => clearInterval(interval);
+  }, [activeTab]);
+
+  useEffect(() => {
     const fetchUnits = async () => {
       try {
         const res = await axios.get(`${API_BASE_URL}/units`);
-        if (res.data.units && res.data.units.length > 0) {
-          setUnits(res.data.units);
-          if (!selectedUnit) setSelectedUnit(res.data.units[0]);
+        // API mengembalikan array objek [{unit_id, unit_type, label}], ambil unit_id-nya
+        const unitIds = Array.isArray(res.data)
+          ? res.data.map(u => u.unit_id)
+          : (res.data.units || []);
+        if (unitIds.length > 0) {
+          setUnits(unitIds);
+          if (!selectedUnit) setSelectedUnit(unitIds[0]);
         }
       } catch (err) { console.error("Gagal fetch units:", err); }
     };
@@ -122,14 +191,124 @@ export default function App() {
     setChatLoading(false);
   };
 
+  const FEED_DESCRIPTIONS = {
+    "tracking": "FLEET TRACKING: AI mendeteksi dan memberi ID unik pada setiap alat berat (Ekskavator, Dump Truck) yang lewat. Fungsinya menggantikan GPS mahal untuk menghitung waktu aktif (utilization) dan posisi alat berat di tambang secara otomatis dari kamera CCTV.",
+    "ppe": "PPE COMPLIANCE: AI memindai pekerja untuk memastikan mereka memakai Alat Pelindung Diri (Helm & Rompi). Jika ada yang melanggar, sistem mencatat waktu & bukti fotonya untuk laporan audit K3 (HSE) secara otomatis.",
+    "phase_rule": "PHASE DETECTION (RULE-BASED): Menebak apa yang sedang dilakukan Ekskavator (Digging/Menggali, Swing/Berputar, Dumping/Menuang) menggunakan aturan geometri sederhana. Ringan di komputer, namun akurasinya kurang maksimal.",
+    "phase": "PHASE DETECTION (MACHINE LEARNING): Versi cerdas dari Phase Detection. Menggunakan Deep Learning untuk menilai persentase (Confidence Score) gerakan ekskavator. Diperlukan manajer tambang untuk mengukur 'Cycle Time' produktivitas pengisian truk material."
+  };
+
+  const renderLiveTab = () => {
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        {/* Panel Kiri: Live Feed Video */}
+        <div className="lg:col-span-3 space-y-4">
+          <div className="flex flex-col bg-bg-secondary p-3 border border-accent-dim gap-3">
+            <div className="flex justify-between items-center">
+              <div className="flex gap-4">
+                {availableFeeds.map(f => (
+                  <button
+                    key={f.id}
+                    onClick={() => setSelectedFeed(f.id)}
+                    className={`px-3 py-1 text-xs font-mono border transition-colors ${
+                      selectedFeed === f.id ? "bg-accent-dim text-accent-base border-accent-base" : "border-accent-dim text-text-muted hover:border-accent-mid"
+                    }`}
+                  >
+                    {f.label.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[#FF3366] animate-pulse"></span>
+                <span className="text-xs font-mono text-[#FF3366]">REC</span>
+              </div>
+            </div>
+            {/* Teks Penjelasan Awam */}
+            <div className="text-[11px] font-mono text-text-muted bg-bg-primary p-2 border-l-2 border-accent-base">
+              <span className="text-accent-base font-bold">INFO MODULE: </span>
+              {DESCRIPTIONS[selectedFeed]?.[lang] || "Loading..."}
+            </div>
+          </div>
+
+          <div className="hud-panel p-1 relative group bg-black">
+            {/* Sudut crosshair HUD */}
+            <div className="absolute top-4 left-4 w-6 h-6 border-t-2 border-l-2 border-accent-base z-10 pointer-events-none"></div>
+            <div className="absolute top-4 right-4 w-6 h-6 border-t-2 border-r-2 border-accent-base z-10 pointer-events-none"></div>
+            <div className="absolute bottom-4 left-4 w-6 h-6 border-b-2 border-l-2 border-accent-base z-10 pointer-events-none"></div>
+            <div className="absolute bottom-4 right-4 w-6 h-6 border-b-2 border-r-2 border-accent-base z-10 pointer-events-none"></div>
+
+            {/* Teks HUD Overlay */}
+            <div className="absolute top-6 left-12 text-accent-base font-mono text-xs z-10 opacity-70 pointer-events-none">CAM-01 / SECTOR-7G</div>
+            <div className="absolute bottom-6 right-12 text-accent-base font-mono text-xs z-10 opacity-70 pointer-events-none">{new Date().toISOString().replace('T', ' ').substring(0, 19)}</div>
+            <div className="absolute top-6 right-12 bg-black/50 text-text-muted px-2 py-1 text-[10px] font-mono border border-gray-800 z-10 pointer-events-none">SIMULATED FEED</div>
+
+            {/* Video Player (HTTP Range) */}
+            <video
+              key={selectedFeed} // memaksa reload saat feed ganti
+              controls
+              autoPlay
+              muted
+              loop
+              className="w-full aspect-video object-cover opacity-90 filter contrast-125"
+            >
+              <source src={`${API_BASE_URL}/live/stream/${selectedFeed}`} type="video/mp4" />
+              Your browser does not support the video tag.
+            </video>
+          </div>
+        </div>
+
+        {/* Panel Kanan: Event Ticker (Opsi B) */}
+        <div className="lg:col-span-1 hud-panel h-[600px] flex flex-col">
+          <div className="p-4 border-b border-accent-dim bg-accent-dim/10">
+            <h2 className="font-mono text-accent-base font-semibold flex items-center gap-2 text-sm"><Activity size={16}/> LIVE EVENT LOGS</h2>
+          </div>
+          <div className="flex-1 p-3 overflow-y-auto flex flex-col gap-2">
+            {liveEvents.length === 0 ? (
+              <div className="text-center text-text-muted text-xs font-mono mt-10 animate-pulse">Waiting for events...</div>
+            ) : (
+              liveEvents.map((ev, i) => (
+                <div key={ev.id || i} className="p-2 border border-accent-dim/50 bg-black/40 text-[10px] font-mono animate-in slide-in-from-right-2">
+                  <div className="text-text-muted flex justify-between">
+                    <span>{new Date(ev.ts).toLocaleTimeString()}</span>
+                    <span className="text-accent-base opacity-70">{ev.source}</span>
+                  </div>
+                  <div className="mt-1 flex items-start gap-2">
+                    {ev.event_type.includes('violation') ? (
+                       <ShieldAlert size={12} className="text-[#FF3366] shrink-0 mt-0.5" />
+                    ) : ev.event_type.includes('phase') ? (
+                       <Hexagon size={12} className="text-accent-base shrink-0 mt-0.5" />
+                    ) : (
+                       <CheckCircle size={12} className="text-accent-mid shrink-0 mt-0.5" />
+                    )}
+                    <div>
+                      <span className="text-white font-bold">{ev.event_type.toUpperCase()}</span>
+                      <div className="text-accent-base/80 truncate w-40">{ev.unit_id || 'UNKNOWN'}</div>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const renderFleetTab = () => {
     const chartData = analytics && analytics.zones_dwell
       ? Object.keys(analytics.zones_dwell).map(zone => ({ name: zone, waktu: analytics.zones_dwell[zone] }))
       : [];
 
     return (
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        <div className="lg:col-span-1 hud-panel h-fit">
+      <div className="space-y-4">
+        {/* Info Module */}
+        <div className="text-[11px] font-mono text-text-muted bg-bg-panel p-3 border-l-2 border-accent-base">
+          <span className="text-accent-base font-bold">INFO MODULE: </span>
+          {DESCRIPTIONS["telemetry"][lang]}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          <div className="lg:col-span-1 hud-panel h-fit">
           <div className="p-4 border-b border-gray-800 bg-gray-900/50">
             <h2 className="font-mono text-accent-base font-semibold flex items-center gap-2"><Truck size={18}/> ACTIVE UNITS</h2>
           </div>
@@ -221,6 +400,7 @@ export default function App() {
           )}
         </div>
       </div>
+      </div>
     );
   };
 
@@ -228,10 +408,17 @@ export default function App() {
     const pieData = Object.keys(violationSummary).map(key => ({
       name: key, value: violationSummary[key]
     }));
-    const COLORS = ['#00F0FF', '#00C0CC', '#009099', '#006066'];
+    // Palet neon sci-fi kontras: Cyan, Violet, Magenta, Mint, Amber
+    const COLORS = ['#00F0FF', '#7C5CFF', '#FF2E97', '#00FF9C', '#FFB800'];
 
     return (
       <div className="space-y-6">
+        {/* Info Module */}
+        <div className="text-[11px] font-mono text-text-muted bg-bg-panel p-3 border-l-2 border-accent-base">
+          <span className="text-accent-base font-bold">INFO MODULE: </span>
+          {DESCRIPTIONS["compliance"][lang]}
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="hud-stat-box flex items-center gap-4 border-accent-base/50">
             <div className="p-3 bg-accent-base/10 border border-accent-base/30 rounded-lg shadow-neon-critical">
@@ -297,7 +484,11 @@ export default function App() {
                       <td className="p-3 text-white">{v.person_track_id}</td>
                       <td className="p-3"><span className="px-2 py-1 bg-accent-base/10 text-accent-base border border-accent-base/30 rounded-md text-xs">{v.violation_type}</span></td>
                       <td className="p-3 text-gray-400">{v.camera_id}</td>
-                      <td className="p-3"><ImageIcon size={16} className="text-text-muted cursor-pointer hover:text-white" /></td>
+                      <td className="p-3">
+                        <button onClick={() => setSelectedEvidence(`${API_BASE_URL}/snapshots/${v.snapshot_path}`)} className="text-text-muted hover:text-accent-base transition-colors flex items-center gap-1">
+                          <ImageIcon size={16} /> <span className="text-[10px]">VIEW</span>
+                        </button>
+                      </td>
                     </tr>
                   ))
                 )}
@@ -326,8 +517,15 @@ export default function App() {
     }
 
     return (
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-1 hud-panel h-fit">
+      <div className="space-y-4">
+        {/* Info Module */}
+        <div className="text-[11px] font-mono text-text-muted bg-bg-panel p-3 border-l-2 border-accent-base">
+          <span className="text-accent-base font-bold">INFO MODULE: </span>
+          {DESCRIPTIONS["cycles"][lang]}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-1 hud-panel h-fit">
           <div className="p-4 border-b border-gray-800 bg-gray-900/50">
             <h2 className="font-mono text-accent-base font-semibold flex items-center gap-2"><Hexagon size={18}/> EXCAVATOR LOG</h2>
           </div>
@@ -341,7 +539,7 @@ export default function App() {
                     selectedExcavator === exc ? "bg-accent-base/10 border-l-2 border-accent-base text-accent-base shadow-neon-warn" : "hover:bg-gray-800/50 text-text-muted hover:text-white"
                   }`}>
                   <span>{exc}</span>
-                  <span className="text-xs px-2 py-1 bg-gray-800 rounded">{cycleSummary[exc].total_cycles} cycles</span>
+                  <span className="text-xs px-2 py-1 bg-gray-800 rounded">{cycleSummary[exc].cycle_count} cycles</span>
                 </button>
               ))
             )}
@@ -354,19 +552,19 @@ export default function App() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="hud-stat-box p-4">
                   <p className="text-[10px] font-mono text-text-muted mb-1">AVG CYCLE</p>
-                  <p className="text-2xl font-mono text-white">{currentExData.avg_total_s.toFixed(1)}s</p>
+                  <p className="text-2xl font-mono text-white">{(currentExData.avg_cycle_s ?? 0).toFixed(1)}s</p>
                 </div>
-                <div className="hud-stat-box p-4 border-b-2 border-b-[#00F0FF]">
-                  <p className="text-[10px] font-mono text-text-muted mb-1">AVG DIGGING</p>
-                  <p className="text-2xl font-mono text-white">{currentExData.avg_digging_s.toFixed(1)}s</p>
+                <div className="hud-stat-box p-4 border-b-2 border-b-[#00FF9C]">
+                  <p className="text-[10px] font-mono text-text-muted mb-1">MIN CYCLE</p>
+                  <p className="text-2xl font-mono text-white">{(currentExData.min_cycle_s ?? 0).toFixed(1)}s</p>
                 </div>
-                <div className="hud-stat-box p-4 border-b-2 border-b-[#00C0CC]">
-                  <p className="text-[10px] font-mono text-text-muted mb-1">AVG SWING</p>
-                  <p className="text-2xl font-mono text-white">{currentExData.avg_swing_s.toFixed(1)}s</p>
+                <div className="hud-stat-box p-4 border-b-2 border-b-[#7C5CFF]">
+                  <p className="text-[10px] font-mono text-text-muted mb-1">MAX CYCLE</p>
+                  <p className="text-2xl font-mono text-white">{(currentExData.max_cycle_s ?? 0).toFixed(1)}s</p>
                 </div>
-                <div className="hud-stat-box p-4 border-b-2 border-b-[#009099]">
-                  <p className="text-[10px] font-mono text-text-muted mb-1">AVG DUMPING</p>
-                  <p className="text-2xl font-mono text-white">{currentExData.avg_dumping_s.toFixed(1)}s</p>
+                <div className="hud-stat-box p-4 border-b-2 border-b-[#FF2E97]">
+                  <p className="text-[10px] font-mono text-text-muted mb-1">ANOMALIES</p>
+                  <p className="text-2xl font-mono text-white">{currentExData.anomaly_count ?? 0}</p>
                 </div>
               </div>
 
@@ -378,13 +576,13 @@ export default function App() {
                       <CartesianGrid strokeDasharray="3 3" stroke="#2D3748" vertical={false} opacity={0.5}/>
                       <XAxis dataKey="name" stroke="#8B949E" tick={{fontFamily: 'monospace', fontSize: 10}} />
                       <YAxis stroke="#8B949E" tick={{fontFamily: 'monospace', fontSize: 10}} />
-                      <RechartsTooltip 
-                        contentStyle={{ backgroundColor: '#111114', borderColor: '#FACC15', fontFamily: 'monospace' }}
+                      <RechartsTooltip
+                        contentStyle={{ backgroundColor: '#061215', borderColor: '#00F0FF', fontFamily: 'monospace' }}
                       />
                       <Legend wrapperStyle={{fontFamily: 'monospace', fontSize: '12px'}}/>
                       <Bar dataKey="digging" stackId="a" fill="#00F0FF" />
-                      <Bar dataKey="swing" stackId="a" fill="#00C0CC" />
-                      <Bar dataKey="dumping" stackId="a" fill="#009099" />
+                      <Bar dataKey="swing" stackId="a" fill="#7C5CFF" />
+                      <Bar dataKey="dumping" stackId="a" fill="#FF2E97" />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -397,13 +595,21 @@ export default function App() {
           )}
         </div>
       </div>
+      </div>
     );
   };
 
   const renderAskAITab = () => {
     return (
-      <div className="max-w-4xl mx-auto hud-panel h-[70vh] flex flex-col border-accent-base/30">
-        <div className="p-4 border-b border-gray-800 bg-gray-900/60 flex items-center justify-between">
+      <div className="space-y-4 max-w-4xl mx-auto">
+        {/* Info Module */}
+        <div className="text-[11px] font-mono text-text-muted bg-bg-panel p-3 border-l-2 border-accent-base">
+          <span className="text-accent-base font-bold">INFO MODULE: </span>
+          {DESCRIPTIONS["omniagent"][lang]}
+        </div>
+
+        <div className="hud-panel h-[65vh] flex flex-col border-accent-base/30">
+          <div className="p-4 border-b border-gray-800 bg-gray-900/60 flex items-center justify-between">
           <h2 className="font-mono text-accent-base font-semibold flex items-center gap-2">
             <TerminalSquare size={18}/> HYBRID OMNI-AGENT
           </h2>
@@ -454,6 +660,7 @@ export default function App() {
           </form>
         </div>
       </div>
+      </div>
     );
   };
 
@@ -470,8 +677,14 @@ export default function App() {
                 MINE<span className="text-accent-base">TRACK</span> <span className="text-xs px-1.5 py-0.5 border border-gray-700 rounded text-gray-400 align-top">OS v1.0</span>
               </span>
             </div>
-            <div className="flex items-center gap-2">
-               <span className="flex items-center gap-2 text-xs font-mono text-accent-base border border-accent-base/30 bg-accent-base/5 px-3 py-1.5 rounded-full shadow-neon">
+            <div className="flex items-center gap-4">
+               {/* Language Toggle */}
+               <div className="flex bg-bg-panel border border-gray-800 rounded font-mono text-xs overflow-hidden">
+                 <button onClick={() => setLang('en')} className={`px-2 py-1 transition-colors ${lang === 'en' ? 'bg-accent-base text-bg-primary font-bold' : 'text-text-muted hover:text-white'}`}>EN</button>
+                 <button onClick={() => setLang('id')} className={`px-2 py-1 transition-colors ${lang === 'id' ? 'bg-accent-base text-bg-primary font-bold' : 'text-text-muted hover:text-white'}`}>ID</button>
+               </div>
+               {/* Node Status */}
+               <span className="flex items-center gap-2 text-xs font-mono text-accent-base border border-accent-base/30 bg-accent-base/5 px-3 py-1.5 rounded-full shadow-neon hidden sm:flex">
                  <Cpu size={12} className="animate-pulse" /> EDGE NODE ONLINE
                </span>
             </div>
@@ -479,15 +692,18 @@ export default function App() {
         </div>
       </nav>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 relative">
         <div className="flex flex-wrap gap-3 mb-8">
+          <button onClick={() => setActiveTab('live')} className={`hud-button ${activeTab === 'live' ? 'hud-button-active' : 'hud-button-inactive'}`}>
+            <Video size={16} className={activeTab === 'live' ? 'animate-pulse text-[#FF3366]' : ''} /> Live Feed
+          </button>
           <button onClick={() => setActiveTab('fleet')} className={`hud-button ${activeTab === 'fleet' ? 'hud-button-active' : 'hud-button-inactive'}`}>
             <Activity size={16} /> Telemetry
           </button>
-          <button onClick={() => setActiveTab('productivity')} className={`hud-button ${activeTab === 'productivity' ? 'hud-button-active border-accent-base text-accent-base shadow-neon-warn' : 'hud-button-inactive'}`}>
+          <button onClick={() => setActiveTab('productivity')} className={`hud-button ${activeTab === 'productivity' ? 'hud-button-active' : 'hud-button-inactive'}`}>
             <ChartIcon size={16} /> Cycles
           </button>
-          <button onClick={() => setActiveTab('safety')} className={`hud-button ${activeTab === 'safety' ? 'hud-button-active border-accent-base text-accent-base shadow-neon-critical' : 'hud-button-inactive'}`}>
+          <button onClick={() => setActiveTab('safety')} className={`hud-button ${activeTab === 'safety' ? 'hud-button-active' : 'hud-button-inactive'}`}>
             <ShieldAlert size={16} /> Compliance
           </button>
           <button onClick={() => setActiveTab('askai')} className={`hud-button ${activeTab === 'askai' ? 'hud-button-active' : 'hud-button-inactive'}`}>
@@ -496,11 +712,51 @@ export default function App() {
         </div>
 
         <div className="animate-in fade-in duration-500">
+          {activeTab === 'live' && renderLiveTab()}
           {activeTab === 'fleet' && renderFleetTab()}
           {activeTab === 'safety' && renderSafetyTab()}
           {activeTab === 'productivity' && renderProductivityTab()}
           {activeTab === 'askai' && renderAskAITab()}
         </div>
+
+        {/* Evidence Modal HUD */}
+        {selectedEvidence && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
+            <div className="hud-panel border-accent-base border-2 max-w-4xl w-full max-h-[90vh] flex flex-col shadow-neon-strong">
+
+              {/* Modal Header */}
+              <div className="flex justify-between items-center bg-accent-base text-bg-primary p-3">
+                <div className="flex items-center gap-2 font-bold font-mono">
+                  <AlertTriangle size={18} className="animate-pulse" />
+                  EVIDENCE SECURED
+                </div>
+                <button
+                  onClick={() => setSelectedEvidence(null)}
+                  className="font-bold font-mono hover:text-white px-2"
+                >
+                  [ CLOSE ]
+                </button>
+              </div>
+
+              {/* Modal Content (Image) */}
+              <div className="p-1 bg-black flex-1 overflow-hidden relative flex justify-center items-center">
+                 {/* Crosshairs & Borders HUD effect */}
+                 <div className="absolute top-2 left-2 w-8 h-8 border-t-2 border-l-2 border-accent-base opacity-70"></div>
+                 <div className="absolute top-2 right-2 w-8 h-8 border-t-2 border-r-2 border-accent-base opacity-70"></div>
+                 <div className="absolute bottom-2 left-2 w-8 h-8 border-b-2 border-l-2 border-accent-base opacity-70"></div>
+                 <div className="absolute bottom-2 right-2 w-8 h-8 border-b-2 border-r-2 border-accent-base opacity-70"></div>
+
+                 <img
+                   src={selectedEvidence}
+                   alt="Violation Evidence"
+                   className="max-w-full max-h-full object-contain filter contrast-125"
+                 />
+              </div>
+
+            </div>
+          </div>
+        )}
+
       </main>
     </div>
   );

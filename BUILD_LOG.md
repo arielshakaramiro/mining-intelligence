@@ -29,6 +29,25 @@
 
 ---
 
+## [2026-07-29] — Visual Overhaul: Dashboard Sci-Fi Monokrom & Multi-Language Support
+
+**Konteks:** Menjelang perekaman demo untuk portofolio LinkedIn, *Dashboard React* (Tier 3) membutuhkan sentuhan estetika agar tidak terlihat seperti antarmuka standar (*template-like*). Tujuan utamanya adalah menyajikan UI yang memancarkan aura *Industrial-Cyberpunk* dan meningkatkan pemahaman audiens non-teknis.
+
+**Dikerjakan:**
+- **Perombakan Tema (Tailwind & CSS):** Mengubah *color palette* dari gaya "GitHub Dark" yang standar menjadi **Pure Monochromatic Sci-Fi Terminal** (`#00F0FF` / Cyber Cyan). Menambahkan efek CRT Scanlines (vignette lembut), *neon glow*, *monospace font*, dan menghapus semua emotikon dengan menggantinya menggunakan pustaka SVG `lucide-react`.
+- **Integrasi Live Feed:** Membuat tab baru ("Live Feed") yang memanfaatkan dukungan `HTTP Range` pada endpoint API `GET /live/stream/{feed_id}` untuk melakukan simulasi CCTV *streaming* video inferensi, dilengkapi *overlay* HUD (Heads-Up Display) dan *live event ticker*.
+- **Dukungan Dua Bahasa (I18n Minimalis):** Menambahkan tombol *toggle* [ EN | ID ]. Semua modul kini memiliki kotak "INFO MODULE" di bagian atas yang menjelaskan fungsi bisnis dari setiap fitur AI secara *user-friendly* dalam dua bahasa.
+- **Evidence Modal:** Memodifikasi antarmuka tabel Kepatuhan APD (*Compliance*). Klik pada ikon *Evidence* kini menampilkan tangkapan layar (foto pelanggaran) dalam jendela pop-up HUD (*Modal*) yang imersif, alih-alih membuka tab *browser* baru.
+
+**Keputusan (Bahan Cerita Interview):**
+- **Perceived Value of UX:** Keberhasilan *Computer Vision pipeline* yang kompleks dapat "hilang" di mata klien atau *recruiter* jika disajikan dalam antarmuka yang membosankan. Memberikan identitas visual yang kuat (Terminal Tambang Futuristik) dan penjelasan fungsi bisnis (Info Module) menjembatani kesenjangan antara *AI Engineering* murni dengan *Product Delivery*.
+- **Offline-Friendly UI:** Bahkan untuk simulasi *Live Feed*, alih-alih menggunakan YouTube atau tautan eksternal, kita mengalirkan video hasil *render* secara lokal melalui server FastAPI (dijaga pada `data/output`), mempertahankan filosofi *100% Offline-First* dari proyek ini.
+
+**Next steps:**
+- Merekam layar (*Screen Recording*) untuk semua tab menggunakan OBS/QuickTime dan menyebarkan portofolio MineTrack AI ini ke LinkedIn. Proyek selesai dengan gemilang! 🚀
+
+---
+
 ## [2026-07-28] — Fase 5: Evolusi ke Hybrid Agent (SQL + RAG)
 
 **Konteks:** Menambah kapabilitas Agent GenAI yang sebelumnya hanya bisa melakukan kueri basis data tabular menjadi sistem komprehensif Multi-Tool yang bisa membaca aturan tekstual (Unstructured Data).
