@@ -82,6 +82,12 @@ export default function App() {
   const [isDragging, setIsDragging] = useState(false);
   const [jobStatus, setJobStatus] = useState(null); // { status, progress_pct, current_frame, total_frames }
   const [uploadError, setUploadError] = useState("");
+  // State untuk modul selektif saat upload (Task 25)
+  const [uploadModules, setUploadModules] = useState({
+    fleet: true,
+    phase: true,
+    ppe: false
+  });
   const fileInputRef = useRef(null);
   const pollRef = useRef(null);
 
@@ -217,6 +223,10 @@ export default function App() {
     setUploadError("");
     const formData = new FormData();
     formData.append("file", uploadFile);
+    // Tambahkan flag modul yang dipilih
+    formData.append("run_fleet", uploadModules.fleet);
+    formData.append("run_phase", uploadModules.phase);
+    formData.append("run_ppe", uploadModules.ppe);
 
     try {
       setJobStatus({ status: "uploading", progress_pct: 0, current_frame: 0, total_frames: 0 });
@@ -283,41 +293,77 @@ export default function App() {
 
         <div className="hud-panel p-8">
           {!jobStatus ? (
-            // --- STATE 1: Drag & Drop Zone ---
-            <div
-              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-              onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
-              onDrop={(e) => {
-                e.preventDefault();
-                setIsDragging(false);
-                handleFileSelect(e.dataTransfer.files[0]);
-              }}
-              onClick={() => fileInputRef.current?.click()}
-              className={`border-2 border-dashed p-12 flex flex-col items-center justify-center gap-4 cursor-pointer transition-all duration-300 ${
-                isDragging ? "border-accent-base bg-accent-base/10 shadow-neon" : "border-accent-dim hover:border-accent-mid"
-              }`}
-            >
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={(e) => handleFileSelect(e.target.files[0])}
-                accept="video/*"
-                className="hidden"
-              />
-              {uploadFile ? (
-                <>
-                  <FileVideo size={48} className="text-accent-base" />
-                  <p className="font-mono text-accent-base text-sm">{uploadFile.name}</p>
-                  <p className="font-mono text-text-muted text-xs">{(uploadFile.size / (1024 * 1024)).toFixed(1)} MB — {lang === 'id' ? 'Siap diproses' : 'Ready to process'}</p>
-                </>
-              ) : (
-                <>
-                  <UploadCloud size={48} className="text-accent-mid" />
-                  <p className="font-mono text-text-primary text-sm">{lang === 'id' ? "SERET & LEPAS VIDEO DI SINI" : "DRAG & DROP VIDEO HERE"}</p>
-                  <p className="font-mono text-text-muted text-xs">{lang === 'id' ? "atau klik untuk memilih file (.mp4)" : "or click to browse (.mp4)"}</p>
-                </>
+            <>
+              {/* --- STATE 1: Drag & Drop Zone --- */}
+              <div
+                onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragging(false);
+                  handleFileSelect(e.dataTransfer.files[0]);
+                }}
+                onClick={() => fileInputRef.current?.click()}
+                className={`border-2 border-dashed p-12 flex flex-col items-center justify-center gap-4 cursor-pointer transition-all duration-300 ${
+                  isDragging ? "border-accent-base bg-accent-base/10 shadow-neon" : "border-accent-dim hover:border-accent-mid"
+                }`}
+              >
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={(e) => handleFileSelect(e.target.files[0])}
+                  accept="video/*"
+                  className="hidden"
+                />
+                {uploadFile ? (
+                  <>
+                    <FileVideo size={48} className="text-accent-base" />
+                    <p className="font-mono text-accent-base text-sm">{uploadFile.name}</p>
+                    <p className="font-mono text-text-muted text-xs">{(uploadFile.size / (1024 * 1024)).toFixed(1)} MB — {lang === 'id' ? 'Siap diproses' : 'Ready to process'}</p>
+                  </>
+                ) : (
+                  <>
+                    <UploadCloud size={48} className="text-accent-mid" />
+                    <p className="font-mono text-text-primary text-sm">{lang === 'id' ? "SERET & LEPAS VIDEO DI SINI" : "DRAG & DROP VIDEO HERE"}</p>
+                    <p className="font-mono text-text-muted text-xs">{lang === 'id' ? "atau klik untuk memilih file (.mp4)" : "or click to browse (.mp4)"}</p>
+                  </>
+                )}
+              </div>
+
+              {/* --- STATE 1.5: Module Selection (Task 25) --- */}
+              {uploadFile && (
+                <div className="mt-6 font-mono text-sm">
+                  <p className="text-accent-base mb-3 text-xs tracking-widest">{lang === 'id' ? "PILIH MODUL ANALISIS:" : "SELECT ANALYSIS MODULES:"}</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <label className={`flex items-center p-3 border cursor-pointer transition-colors ${uploadModules.fleet && uploadModules.phase ? 'border-accent-base bg-accent-base/10 shadow-[inset_0_0_10px_rgba(0,240,255,0.1)]' : 'border-accent-dim hover:border-accent-mid'}`}>
+                       <input type="checkbox" className="hidden"
+                         checked={uploadModules.phase}
+                         onChange={(e) => setUploadModules(p => ({...p, fleet: true, phase: e.target.checked}))}
+                       />
+                       <span className={`w-4 h-4 mr-3 border flex justify-center items-center ${uploadModules.phase ? 'border-accent-base bg-accent-base text-bg-primary' : 'border-accent-dim'}`}>
+                          {uploadModules.phase && "✓"}
+                       </span>
+                       <span className={uploadModules.phase ? 'text-white' : 'text-text-muted'}>
+                          <span className="flex items-center gap-2"><Hexagon size={14}/> Excavator Productivity</span>
+                       </span>
+                    </label>
+
+                    <label className={`flex items-center p-3 border cursor-pointer transition-colors ${uploadModules.ppe ? 'border-[#FF3366] bg-[#FF3366]/10 shadow-[inset_0_0_10px_rgba(255,51,102,0.1)]' : 'border-accent-dim hover:border-accent-mid'}`}>
+                       <input type="checkbox" className="hidden"
+                         checked={uploadModules.ppe}
+                         onChange={(e) => setUploadModules(p => ({...p, ppe: e.target.checked}))}
+                       />
+                       <span className={`w-4 h-4 mr-3 border flex justify-center items-center ${uploadModules.ppe ? 'border-[#FF3366] bg-[#FF3366] text-bg-primary' : 'border-accent-dim'}`}>
+                          {uploadModules.ppe && "✓"}
+                       </span>
+                       <span className={uploadModules.ppe ? 'text-white' : 'text-text-muted'}>
+                          <span className="flex items-center gap-2"><ShieldAlert size={14}/> Worker PPE Compliance</span>
+                       </span>
+                    </label>
+                  </div>
+                </div>
               )}
-            </div>
+            </>
           ) : (
             // --- STATE 2: Processing Console ---
             <div className="font-mono">
