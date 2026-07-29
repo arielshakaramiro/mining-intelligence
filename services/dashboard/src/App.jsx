@@ -7,7 +7,8 @@ import {
 import {
   Activity, Clock, Truck, ShieldAlert, Cpu, HardHat, AlertTriangle,
   Image as ImageIcon, LineChart as ChartIcon, Zap, AlertOctagon,
-  MessageSquare, Send, Hexagon, TerminalSquare, Video, CheckCircle
+  MessageSquare, Send, Hexagon, TerminalSquare, Video, CheckCircle,
+  UploadCloud, FileVideo, Loader
 } from 'lucide-react';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
@@ -75,7 +76,15 @@ export default function App() {
   ]);
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
-  
+
+  // State untuk Upload & Processing (Task 23)
+  const [uploadFile, setUploadFile] = useState(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [jobStatus, setJobStatus] = useState(null); // { status, progress_pct, current_frame, total_frames }
+  const [uploadError, setUploadError] = useState("");
+  const fileInputRef = useRef(null);
+  const pollRef = useRef(null);
+
   const chatEndRef = useRef(null);
 
   useEffect(() => {
@@ -105,13 +114,13 @@ export default function App() {
     const fetchUnits = async () => {
       try {
         const res = await axios.get(`${API_BASE_URL}/units`);
-        // API mengembalikan array objek [{unit_id, unit_type, label}], ambil unit_id-nya
-        const unitIds = Array.isArray(res.data)
-          ? res.data.map(u => u.unit_id)
-          : (res.data.units || []);
-        if (unitIds.length > 0) {
-          setUnits(unitIds);
-          if (!selectedUnit) setSelectedUnit(unitIds[0]);
+        // Simpan sebagai array objek utuh agar bisa difilter tipe kendaraannya
+        const fetchedUnits = Array.isArray(res.data) ? res.data : (res.data.units || []);
+
+        if (fetchedUnits.length > 0) {
+          setUnits(fetchedUnits);
+          // Auto-select unit pertama jika belum ada
+          if (!selectedUnit) setSelectedUnit(fetchedUnits[0].unit_id);
         }
       } catch (err) { console.error("Gagal fetch units:", err); }
     };
@@ -191,11 +200,191 @@ export default function App() {
     setChatLoading(false);
   };
 
+  // --- Upload & Processing Handlers (Task 23) ---
+  const handleFileSelect = (file) => {
+    if (!file) return;
+    if (!file.type.startsWith('video/')) {
+      setUploadError("File harus berupa video (mp4/mov/avi).");
+      return;
+    }
+    setUploadError("");
+    setUploadFile(file);
+    setJobStatus(null);
+  };
+
+  const startProcessing = async () => {
+    if (!uploadFile) return;
+    setUploadError("");
+    const formData = new FormData();
+    formData.append("file", uploadFile);
+
+    try {
+      setJobStatus({ status: "uploading", progress_pct: 0, current_frame: 0, total_frames: 0 });
+      const res = await axios.post(`${API_BASE_URL}/jobs/upload`, formData, {
+        headers: { "Content-Type": "multipart/form-data" }
+      });
+      const jobId = res.data.job_id;
+      // Mulai polling status
+      if (pollRef.current) clearInterval(pollRef.current);
+      pollRef.current = setInterval(async () => {
+        try {
+          const st = await axios.get(`${API_BASE_URL}/jobs/status/${jobId}`);
+          setJobStatus(st.data);
+          if (st.data.status === "completed" || st.data.status === "failed") {
+            clearInterval(pollRef.current);
+          }
+        } catch (e) {}
+      }, 1500);
+    } catch (err) {
+      setUploadError(err.response?.data?.detail || "Gagal mengunggah video.");
+      setJobStatus(null);
+    }
+  };
+
+  const resetUpload = () => {
+    if (pollRef.current) clearInterval(pollRef.current);
+    setUploadFile(null);
+    setJobStatus(null);
+    setUploadError("");
+  };
+
+  // Bersihkan interval polling saat komponen unmount
+  useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
+
   const FEED_DESCRIPTIONS = {
     "tracking": "FLEET TRACKING: AI mendeteksi dan memberi ID unik pada setiap alat berat (Ekskavator, Dump Truck) yang lewat. Fungsinya menggantikan GPS mahal untuk menghitung waktu aktif (utilization) dan posisi alat berat di tambang secara otomatis dari kamera CCTV.",
     "ppe": "PPE COMPLIANCE: AI memindai pekerja untuk memastikan mereka memakai Alat Pelindung Diri (Helm & Rompi). Jika ada yang melanggar, sistem mencatat waktu & bukti fotonya untuk laporan audit K3 (HSE) secara otomatis.",
     "phase_rule": "PHASE DETECTION (RULE-BASED): Menebak apa yang sedang dilakukan Ekskavator (Digging/Menggali, Swing/Berputar, Dumping/Menuang) menggunakan aturan geometri sederhana. Ringan di komputer, namun akurasinya kurang maksimal.",
     "phase": "PHASE DETECTION (MACHINE LEARNING): Versi cerdas dari Phase Detection. Menggunakan Deep Learning untuk menilai persentase (Confidence Score) gerakan ekskavator. Diperlukan manajer tambang untuk mengukur 'Cycle Time' produktivitas pengisian truk material."
+  };
+
+  const renderUploadTab = () => {
+    const isProcessing = jobStatus && ["uploading", "queued", "processing", "rendering_phase", "rendering_ppe"].includes(jobStatus.status);
+    const isDone = jobStatus && jobStatus.status === "completed";
+    const isFailed = jobStatus && jobStatus.status === "failed";
+
+    const statusLabels = {
+      uploading: lang === 'id' ? "MENGUNGGAH VIDEO..." : "UPLOADING VIDEO...",
+      queued: lang === 'id' ? "MASUK ANTREAN..." : "QUEUED...",
+      processing: lang === 'id' ? "MEMPROSES AI PIPELINE (1/3)..." : "PROCESSING AI PIPELINE (1/3)...",
+      rendering_phase: lang === 'id' ? "MERENDER VISUAL FASE (2/3)..." : "RENDERING PHASE VISUALS (2/3)...",
+      rendering_ppe: lang === 'id' ? "MERENDER VISUAL K3 (3/3)..." : "RENDERING PPE VISUALS (3/3)...",
+    };
+
+    return (
+      <div className="space-y-4 max-w-4xl mx-auto">
+        {/* Info Module */}
+        <div className="text-[11px] font-mono text-text-muted bg-bg-panel p-3 border-l-2 border-accent-base">
+          <span className="text-accent-base font-bold">INFO MODULE: </span>
+          {lang === 'id'
+            ? "UPLOAD & AUTO-PROCESS: Unggah rekaman video CCTV tambang. Sistem AI akan otomatis menganalisis (deteksi alat berat, fase kerja, & pelanggaran K3), lalu menyimpan hasilnya ke database untuk ditampilkan di dashboard. Pemrosesan berjalan asinkron di server."
+            : "UPLOAD & AUTO-PROCESS: Upload mining CCTV footage. The AI system automatically analyzes it (equipment detection, work phases, & safety violations), then stores results into the database for dashboard display. Processing runs asynchronously on the server."}
+        </div>
+
+        <div className="hud-panel p-8">
+          {!jobStatus ? (
+            // --- STATE 1: Drag & Drop Zone ---
+            <div
+              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+              onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                handleFileSelect(e.dataTransfer.files[0]);
+              }}
+              onClick={() => fileInputRef.current?.click()}
+              className={`border-2 border-dashed p-12 flex flex-col items-center justify-center gap-4 cursor-pointer transition-all duration-300 ${
+                isDragging ? "border-accent-base bg-accent-base/10 shadow-neon" : "border-accent-dim hover:border-accent-mid"
+              }`}
+            >
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={(e) => handleFileSelect(e.target.files[0])}
+                accept="video/*"
+                className="hidden"
+              />
+              {uploadFile ? (
+                <>
+                  <FileVideo size={48} className="text-accent-base" />
+                  <p className="font-mono text-accent-base text-sm">{uploadFile.name}</p>
+                  <p className="font-mono text-text-muted text-xs">{(uploadFile.size / (1024 * 1024)).toFixed(1)} MB — {lang === 'id' ? 'Siap diproses' : 'Ready to process'}</p>
+                </>
+              ) : (
+                <>
+                  <UploadCloud size={48} className="text-accent-mid" />
+                  <p className="font-mono text-text-primary text-sm">{lang === 'id' ? "SERET & LEPAS VIDEO DI SINI" : "DRAG & DROP VIDEO HERE"}</p>
+                  <p className="font-mono text-text-muted text-xs">{lang === 'id' ? "atau klik untuk memilih file (.mp4)" : "or click to browse (.mp4)"}</p>
+                </>
+              )}
+            </div>
+          ) : (
+            // --- STATE 2: Processing Console ---
+            <div className="font-mono">
+              <div className="flex items-center gap-3 mb-6">
+                {isProcessing && <Loader size={20} className="text-accent-base animate-spin" />}
+                {isDone && <CheckCircle size={20} className="text-accent-base" />}
+                {isFailed && <AlertOctagon size={20} className="text-[#FF3366]" />}
+                <h3 className={`text-sm tracking-widest ${isFailed ? 'text-[#FF3366]' : 'text-accent-base'}`}>
+                  {isDone ? (lang === 'id' ? "PEMROSESAN SELESAI - DATA TERSIMPAN" : "PROCESSING COMPLETE - DATA INGESTED")
+                    : isFailed ? (lang === 'id' ? "PEMROSESAN GAGAL" : "PROCESSING FAILED")
+                    : statusLabels[jobStatus.status]}
+                </h3>
+              </div>
+
+              {/* Progress Bar */}
+              <div className="w-full bg-bg-primary border border-accent-dim h-6 relative overflow-hidden mb-2">
+                <div
+                  className={`h-full transition-all duration-500 ${isFailed ? 'bg-[#FF3366]/40' : 'bg-accent-base/40'}`}
+                  style={{ width: `${jobStatus.progress_pct || 0}%` }}
+                ></div>
+                <div className="absolute inset-0 flex items-center justify-center text-xs text-white font-bold">
+                  {jobStatus.progress_pct || 0}%
+                </div>
+              </div>
+
+              {/* Frame Counter */}
+              <div className="flex justify-between text-[11px] text-text-muted mb-6">
+                <span>FRAME: {jobStatus.current_frame || 0} / {jobStatus.total_frames || '?'}</span>
+                <span className="text-accent-base">{isProcessing ? 'ANALYZING...' : jobStatus.status?.toUpperCase()}</span>
+              </div>
+
+              {isFailed && (
+                <p className="text-[#FF3366] text-xs mb-4">ERROR: {jobStatus.error || "Unknown error"}</p>
+              )}
+
+              {/* Actions */}
+              <div className="flex gap-3">
+                {isDone && (
+                  <button onClick={() => setActiveTab('fleet')} className="hud-button hud-button-active">
+                    <Activity size={16} /> {lang === 'id' ? "LIHAT HASIL" : "VIEW RESULTS"}
+                  </button>
+                )}
+                {(isDone || isFailed) && (
+                  <button onClick={resetUpload} className="hud-button hud-button-inactive">
+                    <UploadCloud size={16} /> {lang === 'id' ? "UNGGAH LAGI" : "UPLOAD ANOTHER"}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {uploadError && <p className="text-[#FF3366] text-xs font-mono mt-3">! {uploadError}</p>}
+
+          {/* Tombol Execute (hanya saat file dipilih & belum diproses) */}
+          {uploadFile && !jobStatus && (
+            <div className="flex gap-3 mt-6">
+              <button onClick={startProcessing} className="hud-button hud-button-active flex-1 justify-center">
+                <Zap size={16} /> {lang === 'id' ? "MULAI PROSES AI" : "EXECUTE AI PROCESSING"}
+              </button>
+              <button onClick={resetUpload} className="hud-button hud-button-inactive">
+                {lang === 'id' ? "BATAL" : "CANCEL"}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
   };
 
   const renderLiveTab = () => {
@@ -299,6 +488,14 @@ export default function App() {
       ? Object.keys(analytics.zones_dwell).map(zone => ({ name: zone, waktu: analytics.zones_dwell[zone] }))
       : [];
 
+    // Pengelompokan Unit berdasarkan Tipe
+    const groupedUnits = units.reduce((acc, unit) => {
+      const type = unit.unit_type || 'unclassified';
+      if (!acc[type]) acc[type] = [];
+      acc[type].push(unit);
+      return acc;
+    }, {});
+
     return (
       <div className="space-y-4">
         {/* Info Module */}
@@ -308,27 +505,43 @@ export default function App() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-          <div className="lg:col-span-1 hud-panel h-fit">
-          <div className="p-4 border-b border-gray-800 bg-gray-900/50">
-            <h2 className="font-mono text-accent-base font-semibold flex items-center gap-2"><Truck size={18}/> ACTIVE UNITS</h2>
+          <div className="lg:col-span-1 hud-panel h-[600px] flex flex-col">
+            <div className="p-4 border-b border-accent-dim bg-accent-dim/10">
+              <h2 className="font-mono text-accent-base font-semibold flex items-center gap-2 text-sm"><Truck size={16}/> ACTIVE UNITS</h2>
+            </div>
+            <div className="flex-1 p-2 overflow-y-auto">
+              {units.length === 0 ? (
+                <p className="p-4 text-sm text-text-muted text-center font-mono animate-pulse">[SCANNING_AREA]</p>
+              ) : (
+                Object.keys(groupedUnits).sort().map(type => (
+                  <div key={type} className="mb-4">
+                    <div className="text-[10px] font-bold text-text-muted uppercase tracking-wider mb-2 border-b border-gray-800 pb-1 flex items-center gap-2">
+                       {type === 'excavator' ? <Hexagon size={12}/> : type === 'person' ? <HardHat size={12}/> : <Truck size={12}/>}
+                       {type.replace('_', ' ')} ({groupedUnits[type].length})
+                    </div>
+                    {groupedUnits[type].map(u => {
+                      const isExcavator = u.unit_type === 'excavator';
+                      const isPerson = u.unit_type === 'person';
+                      return (
+                        <button key={u.unit_id} onClick={() => setSelectedUnit(u.unit_id)}
+                          className={`w-full text-left p-2 rounded mb-1 font-mono text-xs transition-all duration-300 flex justify-between items-center ${
+                            selectedUnit === u.unit_id ? "bg-accent-dim border-l-2 border-accent-base text-accent-base" : "hover:bg-accent-dim/30 text-text-muted hover:text-white"
+                          }`}>
+                          <span className="truncate w-32">{u.label || u.unit_id}</span>
+                          <span className="flex gap-1">
+                             {isExcavator && <span title="Has Cycle Data" className="text-accent-base"><ChartIcon size={12}/></span>}
+                             {isPerson && <span title="Has Compliance Log" className="text-[#FF3366]"><ShieldAlert size={12}/></span>}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))
+              )}
+            </div>
           </div>
-          <div className="p-2 max-h-[500px] overflow-y-auto">
-            {units.length === 0 ? (
-              <p className="p-4 text-sm text-text-muted text-center font-mono">[NO_DATA]</p>
-            ) : (
-              units.map(u => (
-                <button key={u} onClick={() => setSelectedUnit(u)}
-                  className={`w-full text-left p-3 rounded-md mb-1 font-mono text-sm transition-all duration-300 ${
-                    selectedUnit === u ? "bg-accent-base/10 border-l-2 border-accent-base text-accent-base shadow-[inset_0_0_10px_rgba(0,240,255,0.1)]" : "hover:bg-gray-800/50 text-text-muted hover:text-white"
-                  }`}>
-                  {u}
-                </button>
-              ))
-            )}
-          </div>
-        </div>
 
-        <div className="lg:col-span-3 space-y-6">
+          <div className="lg:col-span-3 space-y-6">
           {loadingFleet ? (
             <div className="h-64 flex items-center justify-center font-mono text-accent-base animate-pulse">Establishing Uplink...</div>
           ) : analytics ? (
@@ -709,6 +922,9 @@ export default function App() {
           <button onClick={() => setActiveTab('askai')} className={`hud-button ${activeTab === 'askai' ? 'hud-button-active' : 'hud-button-inactive'}`}>
             <MessageSquare size={16} /> Omni-Agent
           </button>
+          <button onClick={() => setActiveTab('upload')} className={`hud-button ${activeTab === 'upload' ? 'hud-button-active' : 'hud-button-inactive'}`}>
+            <UploadCloud size={16} /> Upload Data
+          </button>
         </div>
 
         <div className="animate-in fade-in duration-500">
@@ -717,6 +933,7 @@ export default function App() {
           {activeTab === 'safety' && renderSafetyTab()}
           {activeTab === 'productivity' && renderProductivityTab()}
           {activeTab === 'askai' && renderAskAITab()}
+          {activeTab === 'upload' && renderUploadTab()}
         </div>
 
         {/* Evidence Modal HUD */}

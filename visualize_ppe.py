@@ -26,13 +26,18 @@ VIOLATION = {"no_hardhat", "no_safety_vest"}
 
 
 def main():
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--video", type=str, default=VIDEO_IN, help="Path ke video input")
+    args = parser.parse_args()
+
     detector = YOLOONNXDetector()
     detector.load(VEHICLE_MODEL)
     ppe = PPEDetector()
     ppe.load(PPE_MODEL)
     tracker = Tracker(min_hits=3, max_missed=15)
 
-    cap = cv2.VideoCapture(VIDEO_IN)
+    cap = cv2.VideoCapture(args.video)
     fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
     w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))

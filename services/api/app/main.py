@@ -7,8 +7,13 @@ import sqlite3
 import os
 from contextlib import asynccontextmanager
 from typing import Any
+import asyncio
+import subprocess
+import re
+import uuid
+import shutil
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, BackgroundTasks, UploadFile, File
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -352,3 +357,168 @@ def stream_live_feed(feed_id: str, request: Request):
         "Content-Length": str(chunk_size),
     }
     return StreamingResponse(_iter_file(), status_code=206, headers=headers, media_type="video/mp4")
+
+# --- Background Upload & Processing System (Task 22) ---
+JOB_STATUS: dict[str, dict[str, Any]] = {}
+
+def run_video_processing_task(job_id: str, video_path: str):
+    """Fungsi pembungkus subprocess untuk menjalankan pipeline inferensi
+    dan meng-extract progress dari log standard output."""
+    JOB_STATUS[job_id]["status"] = "processing"
+
+    import pathlib
+    base_dir = pathlib.Path(__file__).parent.parent.parent.parent
+
+    # Membangun perintah subprocess ke interpreter edge-inference.
+    # Dijalankan sebagai modul (-m app.main) dari dalam folder edge-inference
+    # agar package `app` bisa di-resolve dengan benar.
+    python_bin = str(base_dir / ".venv_edge" / "bin" / "python")
+    edge_dir = str(base_dir / "services" / "edge-inference")
+    model_yolo = str(base_dir / "models" / "yolo26_mining.onnx")
+    model_excavator = str(base_dir / "models" / "excavator.onnx")
+    model_phase = str(base_dir / "models" / "phase_classifier.onnx")
+    zones = str(base_dir / "config" / "zones.json")
+
+    cmd = [
+        python_bin, "-m", "app.main",
+        "--video", video_path,
+        "--model", model_yolo,
+        "--zones", zones,
+        "--excavator-model", model_excavator,
+        "--phase-model", model_phase
+    ]
+
+    # Force environment untuk memakai ML (opsi C/Fase 2) dan simulasikan edge network
+    env = os.environ.copy()
+    env["USE_ML_PHASE_CLASSIFIER"] = "1"
+    env["EDGE_ONLINE"] = "true"
+    env["PYTHONUNBUFFERED"] = "1" # Agar stdout tidak ketahan di buffer
+
+    try:
+        process = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            env=env,
+            cwd=edge_dir,  # WAJIB agar `import app.*` bekerja
+        )
+
+        # Regex untuk mengekstrak string "Progress: Frame Asli 150/900"
+        prog_pattern = re.compile(r"Progress: Frame Asli (\d+)/(\d+)")
+
+        for line in iter(process.stdout.readline, ""):
+            # print(f"[JOB {job_id}] {line.strip()}") # Opsional: debug
+            match = prog_pattern.search(line)
+            if match:
+                cur = int(match.group(1))
+                tot = int(match.group(2))
+                # 0-50% progress adalah untuk Data Inference
+                pct = int((cur / tot) * 50) if tot > 0 else 0
+                JOB_STATUS[job_id]["progress_pct"] = pct
+                JOB_STATUS[job_id]["current_frame"] = cur
+                JOB_STATUS[job_id]["total_frames"] = tot
+
+        process.wait()
+
+        if process.returncode != 0:
+            JOB_STATUS[job_id]["status"] = "failed"
+            JOB_STATUS[job_id]["error"] = "Inference Pipeline gagal."
+            return
+
+        # --- AUTO-RENDER VIDEO PHASE (50% - 75% progress) ---
+        JOB_STATUS[job_id]["status"] = "rendering_phase"
+        script_phase = str(base_dir / "visualize_phase.py")
+        cmd_phase = [python_bin, script_phase, "--use-ml", "--video", video_path]
+
+        proc_phase = subprocess.Popen(
+            cmd_phase, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, cwd=str(base_dir)
+        )
+        for line in iter(proc_phase.stdout.readline, ""):
+            # Format: "  frame 100/750"
+            m = re.search(r"frame (\d+)/(\d+)", line)
+            if m:
+                cur = int(m.group(1))
+                tot = int(m.group(2))
+                pct = 50 + int((cur / tot) * 25) if tot > 0 else 50
+                JOB_STATUS[job_id]["progress_pct"] = pct
+        proc_phase.wait()
+
+        if proc_phase.returncode != 0:
+            JOB_STATUS[job_id]["status"] = "failed"
+            JOB_STATUS[job_id]["error"] = "Render Phase Video gagal."
+            return
+
+        # --- AUTO-RENDER VIDEO PPE (75% - 100% progress) ---
+        JOB_STATUS[job_id]["status"] = "rendering_ppe"
+        script_ppe = str(base_dir / "visualize_ppe.py")
+        cmd_ppe = [python_bin, script_ppe, "--video", video_path]
+
+        proc_ppe = subprocess.Popen(
+            cmd_ppe, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, cwd=str(base_dir)
+        )
+        for line in iter(proc_ppe.stdout.readline, ""):
+            m = re.search(r"frame (\d+)/(\d+)", line)
+            if m:
+                cur = int(m.group(1))
+                tot = int(m.group(2))
+                pct = 75 + int((cur / tot) * 25) if tot > 0 else 75
+                JOB_STATUS[job_id]["progress_pct"] = pct
+        proc_ppe.wait()
+
+        if proc_ppe.returncode != 0:
+            JOB_STATUS[job_id]["status"] = "failed"
+            JOB_STATUS[job_id]["error"] = "Render PPE Video gagal."
+            return
+
+        # Selesai
+        JOB_STATUS[job_id]["status"] = "completed"
+        JOB_STATUS[job_id]["progress_pct"] = 100
+
+    except Exception as e:
+        JOB_STATUS[job_id]["status"] = "failed"
+        JOB_STATUS[job_id]["error"] = str(e)
+
+
+@app.post("/jobs/upload")
+async def upload_and_process_video(background_tasks: BackgroundTasks, file: UploadFile = File(...)):
+    """Menerima file video dan memasukkannya ke antrean pemrosesan di latar belakang."""
+    job_id = str(uuid.uuid4())
+
+    import pathlib
+    base_dir = pathlib.Path(__file__).parent.parent.parent.parent
+    upload_dir = base_dir / "data" / "videos"
+    os.makedirs(upload_dir, exist_ok=True)
+
+    safe_filename = f"{job_id}_{file.filename}"
+    file_path = upload_dir / safe_filename
+
+    JOB_STATUS[job_id] = {
+        "status": "uploading",
+        "progress_pct": 0,
+        "current_frame": 0,
+        "total_frames": 0,
+        "filename": file.filename
+    }
+
+    try:
+        with open(file_path, "wb") as buffer:
+            shutil.copyfileobj(file.file, buffer)
+    except Exception as e:
+        JOB_STATUS[job_id] = {"status": "failed", "error": f"Failed to save file: {str(e)}"}
+        raise HTTPException(status_code=500, detail="Gagal mengunggah file.")
+
+    JOB_STATUS[job_id]["status"] = "queued"
+
+    # Lempar ke worker latar belakang
+    background_tasks.add_task(run_video_processing_task, job_id, str(file_path))
+
+    return {"job_id": job_id, "status": "queued", "message": "Video berhasil diunggah dan masuk antrean pemrosesan."}
+
+
+@app.get("/jobs/status/{job_id}")
+def get_job_status(job_id: str):
+    """Mengecek status pemrosesan video."""
+    if job_id not in JOB_STATUS:
+        raise HTTPException(status_code=404, detail="Job ID tidak ditemukan.")
+    return JOB_STATUS[job_id]
