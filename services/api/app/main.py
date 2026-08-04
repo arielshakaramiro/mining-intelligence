@@ -13,7 +13,7 @@ import re
 import uuid
 import shutil
 
-from fastapi import Depends, FastAPI, HTTPException, Request, BackgroundTasks, UploadFile, File
+from fastapi import Depends, FastAPI, HTTPException, Request, BackgroundTasks, UploadFile, File, Form
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -99,7 +99,12 @@ def ingest_events(
 
     db.commit()
 
-    # Jika ada event fase di batch ini, rebuild tabel turunan phases & cycles
+    # Selalu rebuild tabel `units` dari events (murah) agar tab Telemetry terisi
+    # untuk SEMUA jenis upload (fleet/ppe/phase), bukan hanya saat ada event fase.
+    cycle_builder.build_units(db)
+    db.commit()
+
+    # Jika ada event fase di batch ini, rebuild juga tabel turunan phases & cycles
     has_phase_event = any(
         e.event_type in ("phase_started", "phase_ended") for e in batch.events
     )
@@ -361,130 +366,93 @@ def stream_live_feed(feed_id: str, request: Request):
 # --- Background Upload & Processing System (Task 22) ---
 JOB_STATUS: dict[str, dict[str, Any]] = {}
 
-def run_video_processing_task(job_id: str, video_path: str, run_fleet: bool, run_ppe: bool, run_phase: bool):
-    """Fungsi pembungkus subprocess untuk menjalankan pipeline inferensi
-    dan meng-extract progress dari log standard output."""
+def run_video_processing_task(
+    job_id: str, video_path: str,
+    run_fleet: bool, run_phase_ml: bool, run_phase_rule: bool, run_ppe: bool
+):
+    """Fungsi pembungkus subprocess: menjalankan inferensi data lalu
+    merender video visual untuk tiap modul yang dipilih user (dinamis)."""
     JOB_STATUS[job_id]["status"] = "processing"
 
     import pathlib
     base_dir = pathlib.Path(__file__).parent.parent.parent.parent
 
-    # Membangun perintah subprocess ke interpreter edge-inference.
     python_bin = str(base_dir / ".venv_edge" / "bin" / "python")
     edge_dir = str(base_dir / "services" / "edge-inference")
     model_yolo = str(base_dir / "models" / "yolo26_mining.onnx")
     zones = str(base_dir / "config" / "zones.json")
 
-    cmd = [
-        python_bin, "-m", "app.main",
-        "--video", video_path,
-        "--model", model_yolo,
-        "--zones", zones
-    ]
+    # 1. Bangun perintah inferensi data (masuk ke DB) sesuai modul yang aktif
+    cmd = [python_bin, "-m", "app.main", "--video", video_path, "--model", model_yolo, "--zones", zones]
 
-    if run_phase:
-        model_excavator = str(base_dir / "models" / "excavator.onnx")
-        model_phase = str(base_dir / "models" / "phase_classifier.onnx")
+    if run_phase_ml or run_phase_rule:
         cmd.extend([
-            "--excavator-model", model_excavator,
-            "--phase-model", model_phase
+            "--excavator-model", str(base_dir / "models" / "excavator.onnx"),
+            "--phase-model", str(base_dir / "models" / "phase_classifier.onnx"),
         ])
-
     if run_ppe:
-        model_ppe = str(base_dir / "models" / "ppe_detector.onnx")
-        cmd.extend([
-            "--ppe-model", model_ppe
-        ])
+        cmd.extend(["--ppe-model", str(base_dir / "models" / "ppe_detector.onnx")])
 
-    # Force environment untuk mensimulasikan edge network
     env = os.environ.copy()
-    if run_phase:
-        env["USE_ML_PHASE_CLASSIFIER"] = "1"
+    env["USE_ML_PHASE_CLASSIFIER"] = "1" if run_phase_ml else "0"
     env["EDGE_ONLINE"] = "true"
-    env["PYTHONUNBUFFERED"] = "1" # Agar stdout tidak ketahan di buffer
+    env["PYTHONUNBUFFERED"] = "1"
+
+    # Pembagian progress: 40% inferensi data + 60% dibagi rata ke modul render aktif
+    render_steps = sum([run_fleet, run_phase_ml, run_phase_rule, run_ppe])
+    step_weight = (60 / render_steps) if render_steps > 0 else 60
+    current_base = 40.0
 
     try:
+        # --- TAHAP 1: Inferensi Data (0-40%) ---
         process = subprocess.Popen(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            env=env,
-            cwd=edge_dir,  # WAJIB agar `import app.*` bekerja
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, cwd=edge_dir
         )
-
-        # Regex untuk mengekstrak string "Progress: Frame Asli 150/900"
         prog_pattern = re.compile(r"Progress: Frame Asli (\d+)/(\d+)")
-
         for line in iter(process.stdout.readline, ""):
-            # print(f"[JOB {job_id}] {line.strip()}") # Opsional: debug
             match = prog_pattern.search(line)
             if match:
-                cur = int(match.group(1))
-                tot = int(match.group(2))
-                # 0-50% progress adalah untuk Data Inference
-                pct = int((cur / tot) * 50) if tot > 0 else 0
-                JOB_STATUS[job_id]["progress_pct"] = pct
+                cur, tot = int(match.group(1)), int(match.group(2))
+                JOB_STATUS[job_id]["progress_pct"] = int((cur / tot) * 40) if tot > 0 else 0
                 JOB_STATUS[job_id]["current_frame"] = cur
                 JOB_STATUS[job_id]["total_frames"] = tot
-
         process.wait()
-
         if process.returncode != 0:
             JOB_STATUS[job_id]["status"] = "failed"
             JOB_STATUS[job_id]["error"] = "Inference Pipeline gagal."
             return
 
-        # --- AUTO-RENDER VIDEO PHASE (50% - 75% progress) ---
-        if run_phase:
-            JOB_STATUS[job_id]["status"] = "rendering_phase"
-            script_phase = str(base_dir / "visualize_phase.py")
-            cmd_phase = [python_bin, script_phase, "--use-ml", "--video", video_path]
-
-            proc_phase = subprocess.Popen(
-                cmd_phase, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, cwd=str(base_dir)
+        # --- TAHAP 2: Render video visual per modul (40-100%) ---
+        def _render(script_name, status_name, extra_args=None):
+            nonlocal current_base
+            JOB_STATUS[job_id]["status"] = status_name
+            cmd_r = [python_bin, str(base_dir / script_name), "--video", video_path] + (extra_args or [])
+            proc = subprocess.Popen(
+                cmd_r, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, cwd=str(base_dir)
             )
-            for line in iter(proc_phase.stdout.readline, ""):
-                # Format: "  frame 100/750"
+            for line in iter(proc.stdout.readline, ""):
                 m = re.search(r"frame (\d+)/(\d+)", line)
                 if m:
-                    cur = int(m.group(1))
-                    tot = int(m.group(2))
-                    pct = 50 + int((cur / tot) * 25) if tot > 0 else 50
-                    JOB_STATUS[job_id]["progress_pct"] = pct
-            proc_phase.wait()
+                    cur, tot = int(m.group(1)), int(m.group(2))
+                    pct = int(current_base + (cur / tot) * step_weight) if tot > 0 else int(current_base)
+                    JOB_STATUS[job_id]["progress_pct"] = min(pct, 99)
+            proc.wait()
+            current_base += step_weight
+            return proc.returncode == 0
 
-            if proc_phase.returncode != 0:
-                JOB_STATUS[job_id]["status"] = "failed"
-                JOB_STATUS[job_id]["error"] = "Render Phase Video gagal."
-                return
-        else:
-            JOB_STATUS[job_id]["progress_pct"] = 75
-
-        # --- AUTO-RENDER VIDEO PPE (75% - 100% progress) ---
+        if run_fleet:
+            if not _render("visualize.py", "rendering_fleet"):
+                JOB_STATUS[job_id]["status"] = "failed"; JOB_STATUS[job_id]["error"] = "Render Fleet gagal."; return
+        if run_phase_ml:
+            if not _render("visualize_phase.py", "rendering_phase_ml", ["--use-ml"]):
+                JOB_STATUS[job_id]["status"] = "failed"; JOB_STATUS[job_id]["error"] = "Render Phase ML gagal."; return
+        if run_phase_rule:
+            if not _render("visualize_phase.py", "rendering_phase_rule"):
+                JOB_STATUS[job_id]["status"] = "failed"; JOB_STATUS[job_id]["error"] = "Render Phase Rule gagal."; return
         if run_ppe:
-            JOB_STATUS[job_id]["status"] = "rendering_ppe"
-            script_ppe = str(base_dir / "visualize_ppe.py")
-            cmd_ppe = [python_bin, script_ppe, "--video", video_path]
+            if not _render("visualize_ppe.py", "rendering_ppe"):
+                JOB_STATUS[job_id]["status"] = "failed"; JOB_STATUS[job_id]["error"] = "Render PPE gagal."; return
 
-            proc_ppe = subprocess.Popen(
-                cmd_ppe, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, cwd=str(base_dir)
-            )
-            for line in iter(proc_ppe.stdout.readline, ""):
-                m = re.search(r"frame (\d+)/(\d+)", line)
-                if m:
-                    cur = int(m.group(1))
-                    tot = int(m.group(2))
-                    pct = 75 + int((cur / tot) * 25) if tot > 0 else 75
-                    JOB_STATUS[job_id]["progress_pct"] = pct
-            proc_ppe.wait()
-
-            if proc_ppe.returncode != 0:
-                JOB_STATUS[job_id]["status"] = "failed"
-                JOB_STATUS[job_id]["error"] = "Render PPE Video gagal."
-                return
-
-        # Selesai
         JOB_STATUS[job_id]["status"] = "completed"
         JOB_STATUS[job_id]["progress_pct"] = 100
 
@@ -493,16 +461,46 @@ def run_video_processing_task(job_id: str, video_path: str, run_fleet: bool, run
         JOB_STATUS[job_id]["error"] = str(e)
 
 
+@app.post("/system/reset")
+async def reset_system():
+    """FACTORY RESET: hapus DB + video output, lalu rebuild skema DB kosong."""
+    import pathlib
+    base_dir = pathlib.Path(__file__).parent.parent.parent.parent
+
+    # Hapus video output (.mp4) di data/output
+    output_dir = base_dir / "data" / "output"
+    removed_videos = 0
+    if output_dir.exists():
+        for f in os.listdir(output_dir):
+            if f.endswith(".mp4"):
+                os.remove(output_dir / f)
+                removed_videos += 1
+
+    # Hapus DB (+ WAL/SHM)
+    db_path = base_dir / "data" / "db" / "minetrack.db"
+    for suffix in ["", "-shm", "-wal"]:
+        fpath = str(db_path) + suffix
+        if os.path.exists(fpath):
+            os.remove(fpath)
+
+    # Bangun ulang skema kosong + reset job status memory
+    database.init_db()
+    JOB_STATUS.clear()
+
+    return {"status": "success", "message": f"Sistem di-reset. {removed_videos} video output dihapus."}
+
+
 @app.post("/jobs/upload")
 async def upload_and_process_video(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
-    run_fleet: bool = True,
-    run_ppe: bool = True,
-    run_phase: bool = True
+    run_fleet: bool = Form(True),
+    run_phase_ml: bool = Form(True),
+    run_phase_rule: bool = Form(False),
+    run_ppe: bool = Form(True)
 ):
     """Menerima file video dan memasukkannya ke antrean pemrosesan di latar belakang.
-    Bisa mengatur komponen mana yang ingin dieksekusi via Form Data.
+    Modul yang dieksekusi dikontrol via Form Data (run_fleet/run_phase_ml/run_phase_rule/run_ppe).
     """
     job_id = str(uuid.uuid4())
 
@@ -531,8 +529,10 @@ async def upload_and_process_video(
 
     JOB_STATUS[job_id]["status"] = "queued"
 
-    # Lempar ke worker latar belakang dengan konfigurasi spesifik modul
-    background_tasks.add_task(run_video_processing_task, job_id, str(file_path), run_fleet, run_ppe, run_phase)
+    background_tasks.add_task(
+        run_video_processing_task, job_id, str(file_path),
+        run_fleet, run_phase_ml, run_phase_rule, run_ppe
+    )
 
     return {"job_id": job_id, "status": "queued", "message": "Video berhasil diunggah dan masuk antrean pemrosesan."}
 

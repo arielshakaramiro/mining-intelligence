@@ -4,8 +4,18 @@
 
 @layer base {
   body {
-    @apply bg-bg-primary text-text-primary font-mono antialiased selection:bg-accent-base selection:text-bg-primary overflow-x-hidden;
+    @apply bg-bg-primary text-text-primary font-mono antialiased overflow-x-hidden;
     background-color: #03080A;
+    /* Siluet grid tipis (cyan sangat pudar) untuk kesan blueprint teknis */
+    background-image:
+      linear-gradient(to right, rgba(0, 240, 255, 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0, 240, 255, 0.035) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+
+  ::selection {
+    background-color: #00F0FF;
+    color: #03080A;
   }
 
   /* Kustomisasi scrollbar monokrom cyan */
@@ -14,38 +24,39 @@
     height: 4px;
   }
   ::-webkit-scrollbar-track {
-    @apply bg-bg-primary border-l border-accent-dim;
+    @apply bg-bg-primary border-l;
+    border-color: #00F0FF26; /* accent-dim */
   }
   ::-webkit-scrollbar-thumb {
-    @apply bg-accent-mid rounded-none;
+    @apply rounded-none;
+    background-color: #00F0FF66; /* accent-mid */
   }
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-accent-base shadow-neon;
+    @apply shadow-neon;
+    background-color: #00F0FF; /* accent-base */
   }
 }
 
 @layer components {
-  /* Overlay untuk scanline (retro CRT) */
+  /* Ambient overlay: vignette lembut + glow halus (pengganti scanlines).
+     Nyaman di mata, tetap berkesan futuristik/sci-fi. */
   .scanlines {
     position: fixed;
     top: 0;
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: linear-gradient(
-      to bottom,
-      rgba(255,255,255,0),
-      rgba(255,255,255,0) 50%,
-      rgba(0, 0, 0, 0.2) 50%,
-      rgba(0, 0, 0, 0.2)
-    );
-    background-size: 100% 4px;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(0, 240, 255, 0.06), transparent 60%),
+      radial-gradient(ellipse at 100% 100%, rgba(124, 92, 255, 0.05), transparent 55%),
+      radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.45) 100%);
     pointer-events: none;
     z-index: 9999;
   }
 
   .hud-panel {
-    @apply bg-bg-secondary/80 backdrop-blur-sm border border-accent-dim shadow-none relative overflow-hidden;
+    @apply bg-bg-secondary/80 backdrop-blur-sm border shadow-none relative overflow-hidden;
+    border-color: #00F0FF26; /* accent-dim */
   }
 
   /* Sudut kaku ala sci-fi UI */
@@ -54,10 +65,12 @@
     @apply absolute w-3 h-3 transition-colors duration-300 pointer-events-none;
   }
   .hud-panel::before {
-    @apply top-0 left-0 border-t border-l border-accent-base opacity-50;
+    @apply top-0 left-0 border-t border-l opacity-50;
+    border-color: #00F0FF; /* accent-base */
   }
   .hud-panel::after {
-    @apply bottom-0 right-0 border-b border-r border-accent-base opacity-50;
+    @apply bottom-0 right-0 border-b border-r opacity-50;
+    border-color: #00F0FF; /* accent-base */
   }
   .hud-panel:hover::before, .hud-panel:hover::after {
     @apply opacity-100 shadow-neon;
@@ -68,23 +81,35 @@
   }
 
   .hud-button-active {
-    @apply bg-accent-dim text-accent-base border-accent-base shadow-neon;
+    @apply shadow-neon;
+    background-color: #00F0FF26; /* accent-dim */
+    color: #00F0FF; /* accent-base */
+    border-color: #00F0FF; /* accent-base */
   }
 
   .hud-button-inactive {
-    @apply bg-transparent text-text-muted border-accent-dim hover:border-accent-mid hover:text-accent-base hover:bg-accent-dim/30;
+    @apply bg-transparent text-text-muted hover:bg-opacity-30;
+    border-color: #00F0FF26; /* accent-dim */
+  }
+  .hud-button-inactive:hover {
+    border-color: #00F0FF66; /* accent-mid */
+    color: #00F0FF; /* accent-base */
+    background-color: #00F0FF26; /* accent-dim */
   }
 
   .hud-stat-box {
-    @apply bg-bg-panel p-5 border border-accent-dim relative overflow-hidden;
+    @apply bg-bg-panel p-5 border relative overflow-hidden;
+    border-color: #00F0FF26; /* accent-dim */
   }
   .hud-stat-box:hover {
-    @apply border-accent-mid shadow-[inset_0_0_15px_rgba(0,240,255,0.05)];
+    @apply shadow-[inset_0_0_15px_rgba(0,240,255,0.05)];
+    border-color: #00F0FF66; /* accent-mid */
   }
 
   /* Animasi teks peringatan / bahaya (berkedip, bukan warna merah) */
   .hud-alert-text {
-    @apply text-bg-primary bg-accent-base px-2 py-0.5 font-bold animate-pulse;
+    @apply text-bg-primary px-2 py-0.5 font-bold animate-pulse;
+    background-color: #00F0FF; /* accent-base */
   }
 }
 

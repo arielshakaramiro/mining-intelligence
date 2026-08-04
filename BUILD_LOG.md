@@ -29,6 +29,28 @@
 
 ---
 
+## [2026-08-04] — Demo UX: Upload Modular 4-Modul, Factory Reset & Polish Visual
+
+**Konteks:** Menyempurnakan alur demo upload agar lebih fleksibel dan mudah di-reset saat perekaman portofolio. Sebelumnya modul render digabung kaku (fleet+phase selalu bareng), progress bar hardcoded 3 tahap, dan tidak ada cara membersihkan data demo tanpa sentuh terminal.
+
+**Dikerjakan:**
+- **Pemilihan modul jadi 4 (independen):** Parameter upload `run_fleet`/`run_phase_ml`/`run_phase_rule`/`run_ppe` menggantikan skema lama `run_fleet`/`run_phase`/`run_ppe`. User kini bisa mencentang Fleet, Phase-ML, Phase-Rule, dan PPE secara terpisah (checkbox berwarna per-modul di `App.jsx`). Param upload dipindah dari query ke `Form(...)` (`api/main.py`).
+- **Progress render dinamis:** Refactor `run_video_processing_task` — dari 3 tahap hardcoded (50/25/25%) menjadi 40% inferensi data + 60% dibagi rata ke modul render aktif via helper `_render()`. Tombol "MULAI PROSES" di-disable bila tak ada modul dipilih.
+- **Factory Reset:** Endpoint baru `POST /system/reset` (hapus DB + WAL/SHM, hapus `.mp4` output, rebuild skema kosong, clear `JOB_STATUS`) + tombol "DANGER ZONE" di UI dengan konfirmasi + reset state frontend. Untuk memulai demo dari nol.
+- **`build_units()` selalu on-ingest:** Dulu tabel `units` cuma di-rebuild saat ada event fase; kini selalu (operasi murah) → tab Telemetry terisi untuk semua jenis upload (fleet/ppe/phase).
+- **`visualize.py` mandiri:** Dulu membaca `tracking.json` eksternal; kini menjalankan vehicle+excavator detector + tracker sendiri (standalone), dipanggil pipeline auto-render fleet. Dibatasi 30s, output 960px.
+- **`progress_callback` di edge `process_video`:** Parameter opsional untuk lapor progress inferensi (7 baris).
+- **Polish visual (CSS):** Scanlines CRT diganti vignette + glow lembut (lebih nyaman di mata, tetap sci-fi) + grid blueprint tipis. Warna `rgba()` → hex 8-digit di `tailwind.config.js`.
+
+**Keputusan:**
+- **FAISS index di-gitignore, bukan di-commit:** `data/faiss_index/` adalah artefak yang di-generate lokal dari `data/docs/` (RAG), bukan source. Ditambahkan ke `.gitignore` bersama `services/edge-inference/data/` (folder output kosong) — konsisten kebijakan "data besar/generated jangan commit" (`docs/maintenance.md`).
+- **Modular > monolitik untuk demo:** Memisah 4 modul membuat perekaman demo lebih bersih — bisa tunjukkan satu kapabilitas per klip tanpa noise modul lain.
+
+**Next steps:**
+- Rekam ulang klip demo per-modul memanfaatkan pemilihan modul baru.
+
+---
+
 ## [2026-07-29] — Visual Overhaul: Dashboard Sci-Fi Monokrom & Multi-Language Support
 
 **Konteks:** Menjelang perekaman demo untuk portofolio LinkedIn, *Dashboard React* (Tier 3) membutuhkan sentuhan estetika agar tidak terlihat seperti antarmuka standar (*template-like*). Tujuan utamanya adalah menyajikan UI yang memancarkan aura *Industrial-Cyberpunk* dan meningkatkan pemahaman audiens non-teknis.

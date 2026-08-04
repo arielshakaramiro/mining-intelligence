@@ -129,6 +129,7 @@ def process_video(
     phase_rules_path: str | None = None,
     excavator_model_path: str | None = None,
     phase_model_path: str | None = None,
+    progress_callback=None,
 ) -> None:
     """Proses video dari awal sampai akhir, emit event (simulasi offline-first).
 
@@ -257,8 +258,14 @@ def process_video(
             current_fps = processed_frames / elapsed
             print(f"Progress: Frame Asli {frame_idx}/{total_frames} | Waktu Video {timestamp_sec:.1f}s | Speed: {current_fps:.1f} FPS-proses - Aktif: {len(active_tracks)}")
 
+        if progress_callback and frame_idx % (frame_skip * 5) == 0:
+            progress_callback(frame_idx, total_frames, time.time() - start_time)
+
     # Sisa buffer dikirim di akhir
     emitter.flush()
+
+    if progress_callback:
+        progress_callback(total_frames, total_frames, time.time() - start_time)
 
     cap.release()
     total_time = time.time() - start_time

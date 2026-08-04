@@ -10,12 +10,12 @@ export default {
 
         /* SEMUA accent diganti 1 warna: Cyber Cyan murni */
         "accent-base": "#00F0FF",
-        "accent-dim": "rgba(0, 240, 255, 0.15)",
-        "accent-mid": "rgba(0, 240, 255, 0.4)",
+        "accent-dim": "#00F0FF26",     // 15% opacity hexa
+        "accent-mid": "#00F0FF66",     // 40% opacity hexa
 
         "text-primary": "#00F0FF",     // Default text is Cyan
         "text-bright": "#FFFFFF",      // White untuk value angka utama (opsional)
-        "text-muted": "rgba(0, 240, 255, 0.5)", // Cyan pudar
+        "text-muted": "#00F0FF80",     // 50% opacity hexa
       },
       fontFamily: {
         'mono': ['"JetBrains Mono"', '"Fira Code"', 'monospace'],

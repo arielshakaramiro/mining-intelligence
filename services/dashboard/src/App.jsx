@@ -82,12 +82,14 @@ export default function App() {
   const [isDragging, setIsDragging] = useState(false);
   const [jobStatus, setJobStatus] = useState(null); // { status, progress_pct, current_frame, total_frames }
   const [uploadError, setUploadError] = useState("");
-  // State untuk modul selektif saat upload (Task 25)
+  // State untuk modul selektif saat upload (4 modul)
   const [uploadModules, setUploadModules] = useState({
     fleet: true,
-    phase: true,
+    phase_ml: true,
+    phase_rule: false,
     ppe: false
   });
+  const [resetting, setResetting] = useState(false);
   const fileInputRef = useRef(null);
   const pollRef = useRef(null);
 
@@ -223,9 +225,10 @@ export default function App() {
     setUploadError("");
     const formData = new FormData();
     formData.append("file", uploadFile);
-    // Tambahkan flag modul yang dipilih
+    // Tambahkan flag 4 modul yang dipilih
     formData.append("run_fleet", uploadModules.fleet);
-    formData.append("run_phase", uploadModules.phase);
+    formData.append("run_phase_ml", uploadModules.phase_ml);
+    formData.append("run_phase_rule", uploadModules.phase_rule);
     formData.append("run_ppe", uploadModules.ppe);
 
     try {
@@ -258,27 +261,41 @@ export default function App() {
     setUploadError("");
   };
 
+  const resetSystem = async () => {
+    if (!window.confirm(lang === 'id'
+      ? "Yakin ingin FACTORY RESET? Semua data & video hasil akan dihapus."
+      : "Are you sure you want to FACTORY RESET? All data & rendered videos will be deleted.")) return;
+    setResetting(true);
+    try {
+      await axios.post(`${API_BASE_URL}/system/reset`);
+      resetUpload();
+      // Kosongkan state dashboard di frontend
+      setUnits([]); setSelectedUnit(null); setAnalytics(null);
+      setViolations([]); setViolationSummary({});
+      setCycles([]); setCycleSummary({}); setSelectedExcavator(null);
+      setAvailableFeeds([]); setLiveEvents([]);
+    } catch (e) {
+      setUploadError("Gagal reset sistem.");
+    }
+    setResetting(false);
+  };
+
   // Bersihkan interval polling saat komponen unmount
   useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
 
-  const FEED_DESCRIPTIONS = {
-    "tracking": "FLEET TRACKING: AI mendeteksi dan memberi ID unik pada setiap alat berat (Ekskavator, Dump Truck) yang lewat. Fungsinya menggantikan GPS mahal untuk menghitung waktu aktif (utilization) dan posisi alat berat di tambang secara otomatis dari kamera CCTV.",
-    "ppe": "PPE COMPLIANCE: AI memindai pekerja untuk memastikan mereka memakai Alat Pelindung Diri (Helm & Rompi). Jika ada yang melanggar, sistem mencatat waktu & bukti fotonya untuk laporan audit K3 (HSE) secara otomatis.",
-    "phase_rule": "PHASE DETECTION (RULE-BASED): Menebak apa yang sedang dilakukan Ekskavator (Digging/Menggali, Swing/Berputar, Dumping/Menuang) menggunakan aturan geometri sederhana. Ringan di komputer, namun akurasinya kurang maksimal.",
-    "phase": "PHASE DETECTION (MACHINE LEARNING): Versi cerdas dari Phase Detection. Menggunakan Deep Learning untuk menilai persentase (Confidence Score) gerakan ekskavator. Diperlukan manajer tambang untuk mengukur 'Cycle Time' produktivitas pengisian truk material."
-  };
-
   const renderUploadTab = () => {
-    const isProcessing = jobStatus && ["uploading", "queued", "processing", "rendering_phase", "rendering_ppe"].includes(jobStatus.status);
+    const isProcessing = jobStatus && ["uploading", "queued", "processing", "rendering_fleet", "rendering_phase_ml", "rendering_phase_rule", "rendering_ppe"].includes(jobStatus.status);
     const isDone = jobStatus && jobStatus.status === "completed";
     const isFailed = jobStatus && jobStatus.status === "failed";
 
     const statusLabels = {
       uploading: lang === 'id' ? "MENGUNGGAH VIDEO..." : "UPLOADING VIDEO...",
       queued: lang === 'id' ? "MASUK ANTREAN..." : "QUEUED...",
-      processing: lang === 'id' ? "MEMPROSES AI PIPELINE (1/3)..." : "PROCESSING AI PIPELINE (1/3)...",
-      rendering_phase: lang === 'id' ? "MERENDER VISUAL FASE (2/3)..." : "RENDERING PHASE VISUALS (2/3)...",
-      rendering_ppe: lang === 'id' ? "MERENDER VISUAL K3 (3/3)..." : "RENDERING PPE VISUALS (3/3)...",
+      processing: lang === 'id' ? "MEMPROSES AI PIPELINE (DATA)..." : "PROCESSING AI PIPELINE (DATA)...",
+      rendering_fleet: lang === 'id' ? "MERENDER VISUAL FLEET TRACKING..." : "RENDERING FLEET TRACKING VISUALS...",
+      rendering_phase_ml: lang === 'id' ? "MERENDER VISUAL FASE (ML)..." : "RENDERING PHASE VISUALS (ML)...",
+      rendering_phase_rule: lang === 'id' ? "MERENDER VISUAL FASE (RULE)..." : "RENDERING PHASE VISUALS (RULE)...",
+      rendering_ppe: lang === 'id' ? "MERENDER VISUAL K3 (PPE)..." : "RENDERING PPE VISUALS...",
     };
 
     return (
@@ -330,36 +347,40 @@ export default function App() {
                 )}
               </div>
 
-              {/* --- STATE 1.5: Module Selection (Task 25) --- */}
+              {/* --- STATE 1.5: Module Selection (4 Modul) --- */}
               {uploadFile && (
                 <div className="mt-6 font-mono text-sm">
-                  <p className="text-accent-base mb-3 text-xs tracking-widest">{lang === 'id' ? "PILIH MODUL ANALISIS:" : "SELECT ANALYSIS MODULES:"}</p>
+                  <p className="text-accent-base mb-1 text-xs tracking-widest">{lang === 'id' ? "PILIH MODUL ANALISIS:" : "SELECT ANALYSIS MODULES:"}</p>
+                  <p className="text-text-muted mb-3 text-[10px]">{lang === 'id' ? "Centang sesuai isi video. Alat berat → Fleet + Phase. Pekerja → Fleet + PPE." : "Check based on video content. Heavy equipment → Fleet + Phase. Workers → Fleet + PPE."}</p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <label className={`flex items-center p-3 border cursor-pointer transition-colors ${uploadModules.fleet && uploadModules.phase ? 'border-accent-base bg-accent-base/10 shadow-[inset_0_0_10px_rgba(0,240,255,0.1)]' : 'border-accent-dim hover:border-accent-mid'}`}>
-                       <input type="checkbox" className="hidden"
-                         checked={uploadModules.phase}
-                         onChange={(e) => setUploadModules(p => ({...p, fleet: true, phase: e.target.checked}))}
-                       />
-                       <span className={`w-4 h-4 mr-3 border flex justify-center items-center ${uploadModules.phase ? 'border-accent-base bg-accent-base text-bg-primary' : 'border-accent-dim'}`}>
-                          {uploadModules.phase && "✓"}
-                       </span>
-                       <span className={uploadModules.phase ? 'text-white' : 'text-text-muted'}>
-                          <span className="flex items-center gap-2"><Hexagon size={14}/> Excavator Productivity</span>
-                       </span>
-                    </label>
-
-                    <label className={`flex items-center p-3 border cursor-pointer transition-colors ${uploadModules.ppe ? 'border-[#FF3366] bg-[#FF3366]/10 shadow-[inset_0_0_10px_rgba(255,51,102,0.1)]' : 'border-accent-dim hover:border-accent-mid'}`}>
-                       <input type="checkbox" className="hidden"
-                         checked={uploadModules.ppe}
-                         onChange={(e) => setUploadModules(p => ({...p, ppe: e.target.checked}))}
-                       />
-                       <span className={`w-4 h-4 mr-3 border flex justify-center items-center ${uploadModules.ppe ? 'border-[#FF3366] bg-[#FF3366] text-bg-primary' : 'border-accent-dim'}`}>
-                          {uploadModules.ppe && "✓"}
-                       </span>
-                       <span className={uploadModules.ppe ? 'text-white' : 'text-text-muted'}>
-                          <span className="flex items-center gap-2"><ShieldAlert size={14}/> Worker PPE Compliance</span>
-                       </span>
-                    </label>
+                    {[
+                      { key: 'fleet', icon: <Truck size={14}/>, label: 'Fleet Tracking', color: '#00F0FF' },
+                      { key: 'phase_ml', icon: <Hexagon size={14}/>, label: 'Excavator Phase (ML)', color: '#00F0FF' },
+                      { key: 'phase_rule', icon: <ChartIcon size={14}/>, label: 'Excavator Phase (Rule)', color: '#7C5CFF' },
+                      { key: 'ppe', icon: <ShieldAlert size={14}/>, label: 'Worker PPE Compliance', color: '#FF3366' },
+                    ].map(mod => {
+                      const on = uploadModules[mod.key];
+                      return (
+                        <label key={mod.key}
+                          className="flex items-center p-3 border cursor-pointer transition-colors"
+                          style={{
+                            borderColor: on ? mod.color : '#00F0FF26',
+                            backgroundColor: on ? `${mod.color}1A` : 'transparent'
+                          }}>
+                          <input type="checkbox" className="hidden"
+                            checked={on}
+                            onChange={(e) => setUploadModules(p => ({...p, [mod.key]: e.target.checked}))}
+                          />
+                          <span className="w-4 h-4 mr-3 border flex justify-center items-center text-bg-primary font-bold"
+                            style={{ borderColor: on ? mod.color : '#00F0FF26', backgroundColor: on ? mod.color : 'transparent' }}>
+                            {on && "✓"}
+                          </span>
+                          <span className="flex items-center gap-2" style={{ color: on ? '#fff' : '#94A3B8' }}>
+                            {mod.icon} {mod.label}
+                          </span>
+                        </label>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -420,7 +441,10 @@ export default function App() {
           {/* Tombol Execute (hanya saat file dipilih & belum diproses) */}
           {uploadFile && !jobStatus && (
             <div className="flex gap-3 mt-6">
-              <button onClick={startProcessing} className="hud-button hud-button-active flex-1 justify-center">
+              <button
+                onClick={startProcessing}
+                disabled={!Object.values(uploadModules).some(Boolean)}
+                className="hud-button hud-button-active flex-1 justify-center disabled:opacity-40 disabled:cursor-not-allowed">
                 <Zap size={16} /> {lang === 'id' ? "MULAI PROSES AI" : "EXECUTE AI PROCESSING"}
               </button>
               <button onClick={resetUpload} className="hud-button hud-button-inactive">
@@ -428,6 +452,23 @@ export default function App() {
               </button>
             </div>
           )}
+        </div>
+
+        {/* Factory Reset Zone */}
+        <div className="hud-panel p-4 border-[#FF3366]/30 flex items-center justify-between">
+          <div className="font-mono">
+            <p className="text-[#FF3366] text-xs tracking-widest flex items-center gap-2"><AlertTriangle size={14}/> DANGER ZONE</p>
+            <p className="text-text-muted text-[10px] mt-1">
+              {lang === 'id' ? "Hapus semua data database & video hasil render untuk memulai demo dari nol." : "Wipe all database data & rendered videos to start a fresh demo."}
+            </p>
+          </div>
+          <button
+            onClick={resetSystem}
+            disabled={resetting}
+            className="hud-button border-[#FF3366]/50 text-[#FF3366] hover:bg-[#FF3366]/10 disabled:opacity-40">
+            {resetting ? <Loader size={16} className="animate-spin" /> : <AlertOctagon size={16} />}
+            {lang === 'id' ? "FACTORY RESET" : "FACTORY RESET"}
+          </button>
         </div>
       </div>
     );

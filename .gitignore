@@ -30,6 +30,10 @@ models/*
 !data/db/.gitkeep
 !models/.gitkeep
 
+# Vector store RAG (di-generate lokal dari data/docs, bukan artefak commit)
+data/faiss_index/
+services/edge-inference/data/
+
 # Notebook checkpoints
 .ipynb_checkpoints/
 
