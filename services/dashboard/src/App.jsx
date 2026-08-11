@@ -95,13 +95,16 @@ export default function App() {
 
   const chatEndRef = useRef(null);
 
+  // Ambil daftar feed live (hanya yang file video-nya sudah ter-render di server).
+  // Dipanggil saat load awal DAN setiap kali job upload selesai agar feed baru muncul.
+  const fetchFeeds = async () => {
+    try {
+      const res = await axios.get(`${API_BASE_URL}/live/feeds`);
+      setAvailableFeeds(res.data);
+    } catch (err) { console.error("Gagal fetch feeds:", err); }
+  };
+
   useEffect(() => {
-    const fetchFeeds = async () => {
-      try {
-        const res = await axios.get(`${API_BASE_URL}/live/feeds`);
-        setAvailableFeeds(res.data);
-      } catch (err) { console.error("Gagal fetch feeds:", err); }
-    };
     fetchFeeds();
   }, []);
 
@@ -245,6 +248,8 @@ export default function App() {
           setJobStatus(st.data);
           if (st.data.status === "completed" || st.data.status === "failed") {
             clearInterval(pollRef.current);
+            // Refetch daftar feed: video hasil render baru kini tersedia di server
+            if (st.data.status === "completed") fetchFeeds();
           }
         } catch (e) {}
       }, 1500);

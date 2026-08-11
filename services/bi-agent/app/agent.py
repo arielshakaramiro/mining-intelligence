@@ -21,7 +21,10 @@ from langchain_community.vectorstores import FAISS
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 INCLUDE_TABLES = ["events", "violations", "phases", "cycles", "units"]
-DEFAULT_CLOUD_MODEL = "gemini-1.5-flash"
+# gemini-1.5-flash & 2.5-flash dipensiunkan/ditutup Google untuk user baru (404 per 2026).
+# Pakai alias "gemini-flash-latest" agar selalu menunjuk model flash terkini yang tersedia
+# — tahan terhadap deprecation berikutnya tanpa perlu ganti kode lagi.
+DEFAULT_CLOUD_MODEL = "gemini-flash-latest"
 DEFAULT_LOCAL_MODEL = "mistral"
 
 GUARDRAIL_PREAMBLE = (
@@ -77,6 +80,12 @@ def build_rag_tool() -> Tool | None:
     if not os.path.exists(db_dir):
         print("Peringatan: VectorDB FAISS tidak ditemukan. Jalankan 'ingest_docs.py' dulu. Fitur RAG dinonaktifkan.")
         return None
+
+    # Offline-first (Arsitektur.md §6): model embedding all-MiniLM-L6-v2 sudah ter-cache
+    # lokal saat ingest. Paksa mode offline agar HuggingFace tidak melakukan HEAD request
+    # ke huggingface.co tiap load (yang menggantung 10s+retry bila jaringan lambat/terputus).
+    os.environ.setdefault("HF_HUB_OFFLINE", "1")
+    os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
     try:
         embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")

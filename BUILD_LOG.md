@@ -29,6 +29,32 @@
 
 ---
 
+## [2026-08-11] — Bugfix demo run: Live Feed refresh & koneksi BI Agent
+
+**Konteks:** Saat menjalankan aplikasi lokal untuk review demo, muncul dua kendala nyata: (1) video hasil upload tidak muncul di tab Live Feed, dan (2) tab OMNI-AGENT melaporkan "Koneksi ke Agent terputus". Keduanya didiagnosa & diperbaiki dengan verifikasi end-to-end.
+
+**Bug 1 — Live Feed tidak refresh setelah upload (`App.jsx`):**
+- **Akar masalah:** `fetchFeeds()` hanya dipanggil sekali saat mount (`useEffect([])`). Setelah job upload `completed`, kode hanya `clearInterval` — daftar feed tak pernah di-refetch, jadi video baru tak muncul sampai halaman di-refresh manual.
+- **Fix:** angkat `fetchFeeds` jadi fungsi reusable, panggil ulang saat status job `completed`. Backend `/live/feeds` sudah benar (dinamis by-file) — murni bug state frontend.
+
+**Bug 2 — BI Agent tidak konek (`bi-agent/app/agent.py`), 3 lapis:**
+- **(a) Service belum jalan:** `bi-agent` (port 8100) memang perlu dinyalakan terpisah dari api+dashboard.
+- **(b) `DB_PATH` path Docker:** `.env` berisi `DB_PATH=/app/db/minetrack.db` (path container) → "unable to open database file" saat jalan lokal. Solusi run-time: override `DB_PATH` ke path host saat launch lokal (bukan perubahan kode — `.env` tetap untuk Docker).
+- **(c) Model Gemini pensiun [FIX KODE]:** `gemini-1.5-flash` (juga `2.5-flash`) kena 404 — ditutup Google per 2026. Ganti default ke alias **`gemini-flash-latest`** agar selalu ikut model flash terkini & tahan deprecation berikutnya.
+- **(d) RAG hang ke huggingface.co [FIX KODE]:** `build_rag_tool()` HEAD-request ke huggingface.co tiap load (padahal `all-MiniLM-L6-v2` sudah ter-cache lokal) → gantung 10s+retry. Set `HF_HUB_OFFLINE=1` + `TRANSFORMERS_OFFLINE=1` sebelum load embeddings. Ini justru menegakkan klaim offline-first (Arsitektur.md §6); RAG kini load ~5s.
+
+**Verifikasi E2E (terverifikasi, data asli bukan karangan):**
+- BI Agent `/health` → `{"status":"ok"}`; SQL: "Total event... **1.146**" + SQL asli `SELECT COUNT(*) FROM events` (cocok DB); RAG mengembalikan isi SOP APD asli.
+- Live Feed: setelah upload, selector menampilkan 4 feed (Fleet/Phase-ML/Phase-Rule/PPE) + Live Event Logs terisi.
+- UI OMNI-AGENT: "Sistem Terhubung" (bukan lagi "Koneksi terputus").
+
+**Catatan (bukan bug):** `gemini-flash-latest` di free tier dibatasi 5 req/menit; agent ReAct multi-step bisa kena `429` sesaat bila ditanya beruntun — tunggu ~1 menit. Frame video tampil hitam hanya di headless-chromium (codec `mp4v`), main normal di browser asli.
+
+**Next steps:**
+- (Opsional) Turunkan `max_iterations` agent atau tambah backoff untuk lebih ramah kuota free-tier saat demo live.
+
+---
+
 ## [2026-08-04] — Demo UX: Upload Modular 4-Modul, Factory Reset & Polish Visual
 
 **Konteks:** Menyempurnakan alur demo upload agar lebih fleksibel dan mudah di-reset saat perekaman portofolio. Sebelumnya modul render digabung kaku (fleet+phase selalu bareng), progress bar hardcoded 3 tahap, dan tidak ada cara membersihkan data demo tanpa sentuh terminal.
