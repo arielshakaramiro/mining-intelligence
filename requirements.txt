@@ -1,7 +1,7 @@
 # Runtime — pinned untuk reproducibility (update sadar via docs/maintenance.md §2)
 fastapi==0.115.6
 uvicorn[standard]==0.32.1
-opencv-python-headless==4.10.0.84
+opencv-python-headless==5.0.0.93
 onnxruntime==1.19.2
 numpy==1.26.4
 pandas==2.2.3
