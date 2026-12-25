@@ -1,16 +1,27 @@
+import { Activity, HardHat, LineChart, MessageSquare, ShieldAlert, Video } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import AskPanel from './components/AskPanel.jsx';
-import CycleChart from './components/CycleChart.jsx';
-import { EventLog, Incidents } from './components/Logs.jsx';
-import Metrics from './components/Metrics.jsx';
-import SiteBoard from './components/SiteBoard.jsx';
+import AgentTab from './components/AgentTab.jsx';
+import ComplianceTab from './components/ComplianceTab.jsx';
+import CyclesTab from './components/CyclesTab.jsx';
+import LiveTab from './components/LiveTab.jsx';
+import TelemetryTab from './components/TelemetryTab.jsx';
 import Timeline from './components/Timeline.jsx';
 import { TEXT } from './i18n.js';
 import { stateAt } from './replay.js';
 import { usePlayhead, useReplayData } from './useReplay.js';
 
+const TABS = [
+  ['live', Video, LiveTab],
+  ['fleet', Activity, TelemetryTab],
+  ['prod', LineChart, CyclesTab],
+  ['safety', ShieldAlert, ComplianceTab],
+  ['agent', MessageSquare, AgentTab],
+];
+
 export default function App() {
   const [lang, setLang] = useState('en');
+  const [tab, setTab] = useState('live');
+  const [chat, setChat] = useState([]); // disimpan di sini agar tidak hilang saat ganti tab
   const t = TEXT[lang];
   const { data, error, reload } = useReplayData();
   const head = usePlayhead(data?.duration);
@@ -19,48 +30,59 @@ export default function App() {
     [data],
   );
   const state = useMemo(() => data && stateAt(data, head.time), [data, head.time]);
+  const Current = TABS.find(([id]) => id === tab)[2];
 
   return (
-    <main className="mx-auto max-w-6xl space-y-4 px-4 py-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">MineTrack <span className="text-warn">AI</span></h1>
-          <p className="text-sm text-muted">{t.subtitle}</p>
+    <div className="min-h-screen">
+      <nav className="sticky top-0 z-50 border-b border-gray-800 bg-bg-secondary/80 backdrop-blur-lg">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-accent-base">
+              <HardHat className="h-5 w-5 text-black" />
+            </div>
+            <span className="text-xl font-bold tracking-tight text-white">
+              MINE<span className="text-accent-base">TRACK</span>{' '}
+              <span className="rounded border border-gray-700 px-1.5 py-0.5 align-top text-xs text-gray-400">OS v1.0</span>
+            </span>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="flex overflow-hidden rounded border border-gray-800 bg-bg-panel text-xs">
+              {Object.keys(TEXT).map((code) => (
+                <button key={code} aria-pressed={lang === code} onClick={() => setLang(code)}
+                  className={`px-2 py-1 uppercase ${lang === code ? 'bg-accent-base font-bold text-bg-primary' : 'text-text-muted'}`}>{code}</button>
+              ))}
+            </div>
+            <span className="hidden rounded-full border border-accent-base/30 bg-accent-base/5 px-3 py-1.5 text-xs shadow-neon sm:block">{t.replay}</span>
+          </div>
         </div>
-        <div className="flex gap-1">
-          {Object.keys(TEXT).map((code) => (
-            <button key={code} aria-pressed={lang === code} onClick={() => setLang(code)}
-              className={`chip uppercase ${lang === code ? 'border-warn text-warn' : ''}`}>{code}</button>
+      </nav>
+
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mb-6 flex flex-wrap gap-3">
+          {TABS.map(([id, Icon]) => (
+            <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}
+              className={`hud-button ${tab === id ? 'hud-button-active' : 'hud-button-inactive'}`}>
+              <Icon size={16} aria-hidden /> {t.tabs[id]}
+            </button>
           ))}
         </div>
-      </header>
 
-      {error && (
-        <div className="card flex items-center gap-3">
-          <p className="text-crit">{t.failed}</p>
-          <button className="chip" onClick={reload}>{t.retry}</button>
-        </div>
-      )}
-      {!error && !data && <p className="card text-muted">{t.loading}</p>}
-
-      {full && (
-        <>
-          {full.simulated && <p className="rounded border border-warn/40 px-3 py-2 text-sm text-warn">{t.simulated}</p>}
-          <Timeline data={full} head={head} t={t} />
-          <Metrics state={state} t={t} />
-          <div className="grid gap-4 lg:grid-cols-3">
-            <div className="space-y-4 lg:col-span-2">
-              <SiteBoard state={state} t={t} />
-              <CycleChart state={state} t={t} />
-              <AskPanel data={full} t={t} />
-            </div>
-            <div className="space-y-4">
-              <Incidents data={full} state={state} head={head} t={t} />
-              <EventLog data={full} state={state} t={t} />
-            </div>
+        {error && (
+          <div className="hud-panel flex items-center gap-3 p-4">
+            <p className="text-[#FF3366]">{t.failed}</p>
+            <button className="hud-button hud-button-inactive" onClick={reload}>{t.retry}</button>
           </div>
-        </>
-      )}
-    </main>
+        )}
+        {!error && !data && <p className="hud-panel animate-pulse p-4 text-text-muted">{t.loading}</p>}
+
+        {full && (
+          <div className="space-y-4">
+            {full.simulated && <p className="border-l-2 border-[#FFB800] bg-bg-panel p-2 text-xs text-[#FFB800]">{t.simulated}</p>}
+            <Timeline data={full} head={head} t={t} />
+            <Current data={full} state={state} head={head} t={t} chat={chat} setChat={setChat} />
+          </div>
+        )}
+      </main>
+    </div>
   );
 }

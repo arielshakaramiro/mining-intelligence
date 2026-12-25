@@ -1,5 +1,8 @@
 export const TEXT = {
   en: {
+    tabs: {"live": "Live Feed", "fleet": "Telemetry", "prod": "Cycles", "safety": "Compliance", "agent": "Omni-Agent"},
+    info: "INFO MODULE", noVideo: "Video not uploaded yet — showing unit positions from the replay data.", recorded: "RECORDED FEED", replay: "DATA REPLAY",
+    desc: {"tracking": "FLEET TRACKING: each piece of heavy equipment gets a unique ID, so active time (utilisation) and position can be measured from CCTV instead of GPS.", "ppe": "PPE COMPLIANCE: workers are checked for hardhats and vests, and each violation is logged with a timestamp for HSE audits.", "phase_rule": "PHASE DETECTION (RULE-BASED): estimates excavator activity from simple geometry rules. Light enough for edge computers, less accurate in complex scenes.", "phase": "PHASE DETECTION (MACHINE LEARNING): a trained model classifies excavator movement, used to measure truck-loading cycle time.", "fleet": "FLEET TELEMETRY: utilisation (active vs idle time) and zone dwell time per unit, computed from event timestamps.", "prod": "PRODUCTIVITY CYCLES: excavator loading times. A cycle over 1.5x the unit average is flagged as an anomaly.", "safety": "SAFETY COMPLIANCE: hardhat and vest violations so far in the shift. Select a row to jump to that moment.", "agent": "OMNI-AGENT: ask about performance and it writes a read-only SQL query; ask about rules and it answers from the safety SOP. Answers come from a hosted language model."},
     subtitle: 'Shift replay',
     simulated: 'Simulated data — not captured from a real mine.',
     loading: 'Loading shift data…',
@@ -18,6 +21,9 @@ export const TEXT = {
     presets: { violations_by_type: 'Violations by type', cycle_by_unit: 'Average cycle per excavator', slowest_cycles: 'Five slowest cycles' },
   },
   id: {
+    tabs: {"live": "Live Feed", "fleet": "Telemetri", "prod": "Siklus", "safety": "Kepatuhan", "agent": "Omni-Agent"},
+    info: "INFO MODUL", noVideo: "Video belum dipasang — menampilkan posisi unit dari data replay.", recorded: "REKAMAN", replay: "REPLAY DATA",
+    desc: {"tracking": "FLEET TRACKING: tiap alat berat diberi ID unik, sehingga waktu aktif (utilisasi) dan posisinya bisa diukur dari CCTV tanpa GPS.", "ppe": "KEPATUHAN APD: pekerja diperiksa memakai helm dan rompi, tiap pelanggaran dicatat dengan waktu untuk audit K3.", "phase_rule": "DETEKSI FASE (ATURAN): menebak aktivitas ekskavator dari aturan geometri sederhana. Ringan untuk komputer edge, kurang akurat di adegan rumit.", "phase": "DETEKSI FASE (MACHINE LEARNING): model terlatih mengklasifikasi gerakan ekskavator untuk mengukur waktu siklus pengisian truk.", "fleet": "TELEMETRI ARMADA: utilisasi (aktif vs menganggur) dan waktu tinggal per zona tiap unit, dihitung dari timestamp event.", "prod": "SIKLUS PRODUKTIVITAS: waktu loading ekskavator. Siklus di atas 1,5x rata-rata unit ditandai sebagai anomali.", "safety": "KEPATUHAN K3: pelanggaran helm dan rompi sejauh ini dalam shift. Pilih baris untuk melompat ke momen itu.", "agent": "OMNI-AGENT: tanya soal performa, ia menulis query SQL read-only; tanya soal aturan, ia menjawab dari SOP K3. Jawaban berasal dari model bahasa yang di-hosting."},
     subtitle: 'Replay shift',
     simulated: 'Data simulasi — bukan rekaman tambang sungguhan.',
     loading: 'Memuat data shift…',

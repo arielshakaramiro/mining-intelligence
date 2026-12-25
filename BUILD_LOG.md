@@ -29,6 +29,8 @@
 
 **Uji key asli:** key Groq dan Gemini dipasang di Vercel; dua pertanyaan bebas (EN, ID) di preview menjawab dan angkanya cocok dengan DB. Penyedia yang menjawab tidak dicatat
 
+**Ubah tampilan:** atas permintaan pemilik project, demo kembali memakai tema HUD cyan dan tab dari `services/dashboard` (menyimpang dari palet `docs/style_guide.md`). Video Live Feed belum dipasang; sementara diganti posisi unit dari data replay
+
 **Belum:** data rekaman asli, merge
 
 ---

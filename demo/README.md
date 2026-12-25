@@ -1,6 +1,7 @@
 # Demo replay
 
-Dashboard publik yang memutar ulang event log satu shift. Data bawaan **simulasi**.
+Dashboard publik bertema HUD (tab Live Feed, Telemetry, Cycles, Compliance, Omni-Agent) yang memutar
+ulang event log satu shift. Data bawaan **simulasi**. Video Live Feed diletakkan di `web/public/videos/`.
 
 ## Jalankan lokal
 ```bash

@@ -20,9 +20,13 @@ export function prepare(raw) {
 
 export function stateAt(data, t) {
   const units = new Map(
-    data.units.map((u) => [u.unit_id, { ...u, present: false, zone: null, phase: null, since: 0, active: 0 }]),
+    data.units.map((u) => [u.unit_id, { ...u, present: false, zone: null, phase: null, since: 0, active: 0, dwell: {}, zoneSince: 0 }]),
   );
   const recent = [];
+  const leaveZone = (u, at) => {
+    if (u.zone) u.dwell[u.zone] = (u.dwell[u.zone] ?? 0) + at - u.zoneSince;
+    u.zone = null;
+  };
   for (const e of data.events) {
     if (e.at > t) break;
     recent.push(e);
@@ -36,13 +40,16 @@ export function stateAt(data, t) {
         break;
       case 'track_lost':
         if (u.present && !excavator) u.active += e.at - u.since;
-        Object.assign(u, { present: false, zone: null, phase: null });
+        leaveZone(u, e.at);
+        Object.assign(u, { present: false, phase: null });
         break;
       case 'zone_entered':
+        leaveZone(u, e.at);
         u.zone = e.zone_id;
+        u.zoneSince = e.at;
         break;
       case 'zone_exited':
-        u.zone = null;
+        leaveZone(u, e.at);
         break;
       case 'phase_started':
         u.phase = e.phase;
@@ -59,7 +66,15 @@ export function stateAt(data, t) {
   const list = [...units.values()].map((u) => {
     const running = u.unit_type === 'excavator' ? PRODUCTIVE.has(u.phase) : u.present;
     const active = u.active + (running ? t - u.since : 0);
-    return { ...u, utilization: t > 0 ? Math.min(100, Math.round((active / t) * 100)) : 0 };
+    const dwell = { ...u.dwell };
+    if (u.zone) dwell[u.zone] = (dwell[u.zone] ?? 0) + t - u.zoneSince;
+    return {
+      ...u,
+      dwell,
+      running,
+      activeSec: Math.round(active),
+      utilization: t > 0 ? Math.min(100, Math.round((active / t) * 100)) : 0,
+    };
   });
 
   const done = data.cycles.filter((c) => c.at <= t);

@@ -2,12 +2,114 @@
 @tailwind components;
 @tailwind utilities;
 
-body { @apply bg-base text-ink font-sans antialiased; font-variant-numeric: tabular-nums; }
-button, input { font: inherit; }
-:focus-visible { @apply outline outline-2 outline-offset-2 outline-warn; }
+@layer base {
+  body {
+    @apply bg-bg-primary text-text-primary font-mono antialiased overflow-x-hidden;
+    background-color: #03080A;
+    /* Siluet grid tipis (cyan sangat pudar) untuk kesan blueprint teknis */
+    background-image:
+      linear-gradient(to right, rgba(0, 240, 255, 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0, 240, 255, 0.035) 1px, transparent 1px);
+    background-size: 44px 44px;
+  }
+
+  ::selection {
+    background-color: #00F0FF;
+    color: #03080A;
+  }
+
+  /* Kustomisasi scrollbar monokrom cyan */
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-bg-primary border-l;
+    border-color: #00F0FF26; /* accent-dim */
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-none;
+    background-color: #00F0FF66; /* accent-mid */
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply shadow-neon;
+    background-color: #00F0FF; /* accent-base */
+  }
+}
 
 @layer components {
-  .card { @apply rounded-lg border border-line bg-panel p-4; }
-  .title { @apply mb-3 text-sm font-semibold text-muted; }
-  .chip { @apply rounded border border-line px-3 py-1.5 text-sm hover:border-muted disabled:opacity-40; }
+  /* Ambient overlay: vignette lembut + glow halus (pengganti scanlines).
+     Nyaman di mata, tetap berkesan futuristik/sci-fi. */
+  .scanlines {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(0, 240, 255, 0.06), transparent 60%),
+      radial-gradient(ellipse at 100% 100%, rgba(124, 92, 255, 0.05), transparent 55%),
+      radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.45) 100%);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  .hud-panel {
+    @apply bg-bg-secondary/80 backdrop-blur-sm border shadow-none relative overflow-hidden;
+    border-color: #00F0FF26; /* accent-dim */
+  }
+
+  /* Sudut kaku ala sci-fi UI */
+  .hud-panel::before, .hud-panel::after {
+    content: '';
+    @apply absolute w-3 h-3 transition-colors duration-300 pointer-events-none;
+  }
+  .hud-panel::before {
+    @apply top-0 left-0 border-t border-l opacity-50;
+    border-color: #00F0FF; /* accent-base */
+  }
+  .hud-panel::after {
+    @apply bottom-0 right-0 border-b border-r opacity-50;
+    border-color: #00F0FF; /* accent-base */
+  }
+  .hud-panel:hover::before, .hud-panel:hover::after {
+    @apply opacity-100 shadow-neon;
+  }
+
+  .hud-button {
+    @apply px-4 py-2 flex items-center gap-2 font-mono text-sm tracking-widest uppercase transition-all duration-200 border;
+  }
+
+  .hud-button-active {
+    @apply shadow-neon;
+    background-color: #00F0FF26; /* accent-dim */
+    color: #00F0FF; /* accent-base */
+    border-color: #00F0FF; /* accent-base */
+  }
+
+  .hud-button-inactive {
+    @apply bg-transparent text-text-muted hover:bg-opacity-30;
+    border-color: #00F0FF26; /* accent-dim */
+  }
+  .hud-button-inactive:hover {
+    border-color: #00F0FF66; /* accent-mid */
+    color: #00F0FF; /* accent-base */
+    background-color: #00F0FF26; /* accent-dim */
+  }
+
+  .hud-stat-box {
+    @apply bg-bg-panel p-5 border relative overflow-hidden;
+    border-color: #00F0FF26; /* accent-dim */
+  }
+  .hud-stat-box:hover {
+    @apply shadow-[inset_0_0_15px_rgba(0,240,255,0.05)];
+    border-color: #00F0FF66; /* accent-mid */
+  }
+
+  /* Animasi teks peringatan / bahaya (berkedip, bukan warna merah) */
+  .hud-alert-text {
+    @apply text-bg-primary px-2 py-0.5 font-bold animate-pulse;
+    background-color: #00F0FF; /* accent-base */
+  }
 }
+

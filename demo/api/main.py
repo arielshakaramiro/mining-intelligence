@@ -43,10 +43,10 @@ def replay() -> dict[str, Any]:
             "llm": ask.llm_available(),
             "presets": [{"id": k, "label": v[0]} for k, v in ask.PRESETS.items()],
             "units": _rows(conn, "SELECT unit_id, unit_type FROM units ORDER BY unit_id"),
-            "events": _rows(conn, "SELECT ts, event_type, unit_id, zone_id,"
+            "events": _rows(conn, "SELECT ts, source, event_type, unit_id, zone_id,"
                                   " json_extract(payload_json, '$.phase') AS phase"
                                   " FROM events ORDER BY ts"),
-            "violations": _rows(conn, "SELECT id, ts, person_track_id, violation_type"
+            "violations": _rows(conn, "SELECT id, ts, person_track_id, violation_type, camera_id"
                                       " FROM violations ORDER BY ts"),
             "cycles": _rows(conn, "SELECT id, unit_id, ts_started, ts_ended,"
                                   " digging_s, swing_s, dumping_s, total_s"

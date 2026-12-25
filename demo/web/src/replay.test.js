@@ -47,3 +47,18 @@ test('truck utilisation counts tracked time and ends on track_lost', () => {
 test('a cycle over 1.5x the unit average is flagged', () => {
   assert.deepEqual(stateAt(data, 100).cycles.filter((c) => c.anomaly).map((c) => c.id), [3]);
 });
+
+test('active seconds and dwell time per zone come from event timestamps', () => {
+  const at = (s) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();
+  const ev = (s, event_type, zone_id = null) => ({ ts: at(s), unit_id: 'dump_truck-1', event_type, zone_id });
+  const data = prepare({
+    units: [{ unit_id: 'dump_truck-1', unit_type: 'dump_truck' }],
+    violations: [],
+    cycles: [],
+    events: [ev(0, 'track_started'), ev(10, 'zone_entered', 'A'), ev(25, 'zone_exited'), ev(30, 'zone_entered', 'A'), ev(60, 'track_lost')],
+  });
+  const [open] = stateAt(data, 40).units;
+  assert.deepEqual(open.dwell, { A: 25 });
+  assert.equal(open.activeSec, 40);
+  assert.deepEqual(stateAt(data, 60).units[0].dwell, { A: 45 });
+});
