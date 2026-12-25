@@ -1,5 +1,4 @@
 """API demo replay MineTrack (read-only)."""
-import os
 import sqlite3
 import time
 from collections import defaultdict, deque
@@ -28,7 +27,7 @@ def _rows(conn: sqlite3.Connection, sql: str) -> list[dict[str, Any]]:
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"status": "ok", "llm": bool(os.environ.get("GEMINI_API_KEY"))}
+    return {"status": "ok", "llm": ask.llm_available()}
 
 
 @app.get("/api/replay")
@@ -41,7 +40,7 @@ def replay() -> dict[str, Any]:
         simulated = bool(has_meta and conn.execute(flag).fetchone())
         return {
             "simulated": simulated,
-            "llm": bool(os.environ.get("GEMINI_API_KEY")),
+            "llm": ask.llm_available(),
             "presets": [{"id": k, "label": v[0]} for k, v in ask.PRESETS.items()],
             "units": _rows(conn, "SELECT unit_id, unit_type FROM units ORDER BY unit_id"),
             "events": _rows(conn, "SELECT ts, event_type, unit_id, zone_id,"

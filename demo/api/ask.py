@@ -8,6 +8,7 @@ import httpx
 from sql_guard import QueryRejected, run_query
 
 MODEL = os.environ.get("BI_AGENT_MODEL", "gemini-flash-latest")
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 SOP = (Path(__file__).parent / "sop.txt").read_text(encoding="utf-8")
 
 SCHEMA = """
@@ -80,6 +81,47 @@ def call_gemini(system: str, user: str, as_json: bool = False) -> str:
         raise LLMUnavailable(str(exc)) from exc
 
 
+def call_groq(system: str, user: str, as_json: bool = False) -> str:
+    key = os.environ.get("GROQ_API_KEY", "")
+    body: dict[str, Any] = {
+        "model": GROQ_MODEL,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+        "temperature": 0,
+    }
+    if as_json:
+        body["response_format"] = {"type": "json_object"}
+    try:
+        response = httpx.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {key}"},
+            json=body,
+            timeout=20,
+        )
+        response.raise_for_status()
+        return response.json()["choices"][0]["message"]["content"].strip()
+    except (httpx.HTTPError, KeyError, IndexError, ValueError, AttributeError) as exc:
+        raise LLMUnavailable(str(exc)) from exc
+
+
+def llm_available() -> bool:
+    return bool(os.environ.get("GROQ_API_KEY") or os.environ.get("GEMINI_API_KEY"))
+
+
+def call_llm(system: str, user: str, as_json: bool = False) -> str:
+    """Groq dulu (cepat), Gemini sebagai cadangan; hanya yang punya key yang dicoba."""
+    last = LLMUnavailable("GROQ_API_KEY atau GEMINI_API_KEY belum dipasang")
+    for env, call in (("GROQ_API_KEY", call_groq), ("GEMINI_API_KEY", call_gemini)):
+        if os.environ.get(env):
+            try:
+                return call(system, user, as_json=as_json)
+            except LLMUnavailable as exc:
+                last = exc
+    raise last
+
+
 def _result(answer: str | None, sql: str | None = None, columns: list[str] | None = None,
             rows: list[list[Any]] | None = None) -> dict[str, Any]:
     return {"answer": answer, "sql": sql, "columns": columns or [], "rows": rows or []}
@@ -92,10 +134,8 @@ def answer_preset(preset: str) -> dict[str, Any]:
 
 
 def answer_question(question: str) -> dict[str, Any]:
-    if not os.environ.get("GEMINI_API_KEY"):
-        raise LLMUnavailable("GEMINI_API_KEY belum dipasang")
     try:
-        plan = json.loads(call_gemini(PLAN_PROMPT, question, as_json=True))
+        plan = json.loads(call_llm(PLAN_PROMPT, question, as_json=True))
         sql = plan.get("sql")
         if not sql:
             return _result(str(plan.get("answer") or "Data tidak tersedia."))
@@ -103,4 +143,4 @@ def answer_question(question: str) -> dict[str, Any]:
     except (json.JSONDecodeError, AttributeError, QueryRejected):
         return _result("Pertanyaan ini tidak bisa dijawab dengan aman dari data yang ada.")
     evidence = json.dumps({"question": question, "columns": columns, "rows": rows})
-    return _result(call_gemini(ANSWER_PROMPT, evidence), sql, columns, rows)
+    return _result(call_llm(ANSWER_PROMPT, evidence), sql, columns, rows)
