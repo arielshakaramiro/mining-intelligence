@@ -1,0 +1,21 @@
+DOKUMEN: Standar Operasional Prosedur (SOP) Keselamatan Tambang MineTrack AI
+VERSI: 2.1
+TANGGAL: 10 Januari 2026
+
+1. PENGGUNAAN ALAT PELINDUNG DIRI (APD)
+Setiap pekerja dan pengunjung yang berada di area operasional tambang wajib menggunakan APD standar. APD standar meliputi: Helm Keselamatan (Hardhat), Rompi Reflektif (Safety Vest), Sepatu Safety, dan Kacamata Pelindung.
+Pelanggaran atas penggunaan APD:
+- Pelanggaran pertama (no_helmet atau no_vest): Teguran lisan dari HSE Officer.
+- Pelanggaran kedua: Denda administratif pemotongan tunjangan sebesar Rp 500.000.
+- Pelanggaran ketiga: Skorsing tanpa bayaran selama 3 hari.
+
+2. KEBIJAKAN SIKLUS EKSKAVATOR (CYCLE TIME)
+Siklus kerja ekskavator terdiri dari fase: digging, swing, dumping, dan idle.
+Durasi standar (Target Key Performance Indicator) untuk ekskavator adalah:
+- Digging: maksimal 25 detik per siklus.
+- Swing: maksimal 15 detik per siklus.
+- Dumping: maksimal 12 detik per siklus.
+Jika sebuah ekskavator secara konstan (lebih dari 5 siklus) mencatat waktu cycle > 60 detik, operator wajib melapor untuk inspeksi mesin hidrolik atau evaluasi posisi parkir haul truck (dump truck).
+
+3. BATAS WAKTU IDLE (IDLE TIME)
+Kendaraan dan alat berat tidak boleh berada dalam fase "idle" (mesin menyala tanpa aktivitas) melebihi 5 menit berturut-turut untuk menghemat bahan bakar. Mesin wajib dimatikan (shutdown) jika aktivitas berhenti lebih dari waktu tersebut. Pengecualian diberikan pada saat proses pemanasan mesin di pagi hari (maksimal 15 menit).
