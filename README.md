@@ -11,15 +11,25 @@
 - **F5 · Cycle Time Analytics** — klasifikasi fase ekskavator (digging/swing/dumping) + durasi per siklus dari event log
 - **F6 · AI BI Agent** — tanya data operasional dalam bahasa natural ("berapa rata-rata cycle time minggu ini?") → jawaban berbasis SQL yang bisa diaudit
 
-## Demo replay
-Versi demo tanpa Docker (data simulasi) ada di [`demo/`](demo/README.md).
+## Satu produk, dua cara menjalankan
 
-## Quick Start
+| | Web (online) | Lokal (Docker) |
+|---|---|---|
+| Dashboard | Replay data **simulasi** satu shift | Data hasil pipeline dari videomu |
+| Deteksi alat berat | Foto/video diproses di browser, tidak diunggah | Pipeline edge: deteksi, tracking, APD, fase |
+| Tanya data | API LLM (Groq atau Gemini) | LLM lokal lewat Ollama |
+| Kode | [`demo/`](demo/README.md) | `services/` |
+
+Model di web (`demo/web/public/models/excavator.onnx`) dilatih pada Alberta Construction Image
+Dataset (ACID), 10 kelas alat berat. Belum ada angka akurasi yang dipublikasikan untuk model ini.
+
+## Menjalankan lokal
 ```bash
 cp .env.example .env
-docker compose up --build
-# Dashboard: http://localhost:3000 | API docs: http://localhost:8000/docs | BI Agent: http://localhost:8100/docs
+docker compose up --build              # dashboard http://localhost:3000, API http://localhost:8000/docs
+docker compose --profile bi up --build # tambah BI agent (http://localhost:8100/docs)
 ```
+Bobot model pipeline lokal dan video tidak disertakan di repo; taruh di `models/` dan `data/videos/`.
 
 ## Dokumentasi
 | File | Isi |
@@ -39,6 +49,9 @@ YOLO26 · ByteTrack · FastAPI · SQLite · LangChain (SQL agent) · React + Tai
 1. **Offline-first** — inferensi di edge, buffer lokal, auto-sync saat online
 2. **Event-based logging** — semua metrik dihitung dari log, bukan dari stream (tahan lag, auditable)
 3. **Model terpisah** — deteksi, PPE, dan klasifikasi fase adalah model independen (mudah maintain & upgrade)
+
+## Lisensi
+AGPL-3.0 (lihat `LICENSE`), mengikuti lisensi Ultralytics YOLO yang dipakai untuk melatih model.
 
 ---
 Dibuat oleh [Muhammad Ariel Shakaramiro](https://www.linkedin.com/in/muhammad-ariel-153b401b2/) — bagian dari portofolio **AI for Mining**.

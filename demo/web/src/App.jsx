@@ -1,8 +1,9 @@
-import { Activity, HardHat, LineChart, MessageSquare, ShieldAlert, Video } from 'lucide-react';
+import { Activity, HardHat, LineChart, MessageSquare, ScanSearch, ShieldAlert, Video } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import AgentTab from './components/AgentTab.jsx';
 import ComplianceTab from './components/ComplianceTab.jsx';
 import CyclesTab from './components/CyclesTab.jsx';
+import DetectTab from './components/DetectTab.jsx';
 import LiveTab from './components/LiveTab.jsx';
 import TelemetryTab from './components/TelemetryTab.jsx';
 import Timeline from './components/Timeline.jsx';
@@ -16,6 +17,7 @@ const TABS = [
   ['prod', LineChart, CyclesTab],
   ['safety', ShieldAlert, ComplianceTab],
   ['agent', MessageSquare, AgentTab],
+  ['detect', ScanSearch, DetectTab],
 ];
 
 export default function App() {
@@ -67,6 +69,8 @@ export default function App() {
           ))}
         </div>
 
+        {tab === 'detect' && <DetectTab t={t} />}
+
         {error && (
           <div className="hud-panel flex items-center gap-3 p-4">
             <p className="text-[#FF3366]">{t.failed}</p>
@@ -75,7 +79,7 @@ export default function App() {
         )}
         {!error && !data && <p className="hud-panel animate-pulse p-4 text-text-muted">{t.loading}</p>}
 
-        {full && (
+        {full && tab !== 'detect' && (
           <div className="space-y-4">
             {full.simulated && <p className="border-l-2 border-[#FFB800] bg-bg-panel p-2 text-xs text-[#FFB800]">{t.simulated}</p>}
             <Timeline data={full} head={head} t={t} />

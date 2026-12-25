@@ -2,6 +2,7 @@
 
 Dashboard publik bertema HUD (tab Live Feed, Telemetry, Cycles, Compliance, Omni-Agent) yang memutar
 ulang event log satu shift. Data bawaan **simulasi**. Video Live Feed diletakkan di `web/public/videos/`.
+Tab Detection menjalankan `web/public/models/excavator.onnx` di browser (onnxruntime-web).
 
 ## Jalankan lokal
 ```bash

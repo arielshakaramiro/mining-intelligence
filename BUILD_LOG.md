@@ -31,6 +31,8 @@
 
 **Ubah tampilan:** atas permintaan pemilik project, demo kembali memakai tema HUD cyan dan tab dari `services/dashboard` (menyimpang dari palet `docs/style_guide.md`). Video Live Feed belum dipasang; sementara diganti posisi unit dari data replay
 
+**Deteksi di browser:** tab baru menjalankan `excavator.onnx` dengan `onnxruntime-web==1.31.1` (dependency baru, disetujui pemilik). Pra/pasca-proses diuji unit; runtime diuji dengan gambar buatan. Akurasi pada foto asli belum diperiksa. Lisensi repo AGPL-3.0
+
 **Belum:** data rekaman asli, merge
 
 ---
