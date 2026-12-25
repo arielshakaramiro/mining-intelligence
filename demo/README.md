@@ -16,7 +16,7 @@ cd demo/web && npm test
 
 ## Deploy ke Vercel
 1. Import repo, set **Root Directory** ke `demo`.
-2. Isi env `GROQ_API_KEY` dan/atau `GEMINI_API_KEY` (opsional; tanpa keduanya hanya pertanyaan contoh yang aktif). Groq dipakai dulu, Gemini jadi cadangan bila gagal. Model bisa diganti lewat `GROQ_MODEL` dan `BI_AGENT_MODEL`.
+2. Isi env `GROQ_API_KEY`, `GEMINI_API_KEY`, dan/atau `NVIDIA_API_KEY` (opsional; tanpa key apa pun hanya pertanyaan contoh yang aktif). Urutan pemakaian: Groq, Gemini, lalu DeepSeek lewat NVIDIA NIM. Model bisa diganti lewat `GROQ_MODEL`, `BI_AGENT_MODEL`, dan `NVIDIA_MODEL`. Akses gratis NVIDIA hanya untuk uji coba/evaluasi.
 3. Pasang kuota di sisi Google: pembatas di API hanya berlaku per instance.
 
 ## Memakai data rekaman asli

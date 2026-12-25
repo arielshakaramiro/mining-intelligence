@@ -9,6 +9,7 @@ from sql_guard import QueryRejected, run_query
 
 MODEL = os.environ.get("BI_AGENT_MODEL", "gemini-flash-latest")
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
+NVIDIA_MODEL = os.environ.get("NVIDIA_MODEL", "deepseek-ai/deepseek-v4.1-flash")
 SOP = (Path(__file__).parent / "sop.txt").read_text(encoding="utf-8")
 
 SCHEMA = """
@@ -81,24 +82,21 @@ def call_gemini(system: str, user: str, as_json: bool = False) -> str:
         raise LLMUnavailable(str(exc)) from exc
 
 
-def call_groq(system: str, user: str, as_json: bool = False) -> str:
-    key = os.environ.get("GROQ_API_KEY", "")
+def _call_openai_style(
+    url: str, key: str, model: str, system: str, user: str, extra: dict[str, Any]
+) -> str:
     body: dict[str, Any] = {
-        "model": GROQ_MODEL,
+        "model": model,
         "messages": [
             {"role": "system", "content": system},
             {"role": "user", "content": user},
         ],
         "temperature": 0,
+        **extra,
     }
-    if as_json:
-        body["response_format"] = {"type": "json_object"}
     try:
         response = httpx.post(
-            "https://api.groq.com/openai/v1/chat/completions",
-            headers={"Authorization": f"Bearer {key}"},
-            json=body,
-            timeout=20,
+            url, headers={"Authorization": f"Bearer {key}"}, json=body, timeout=20
         )
         response.raise_for_status()
         return response.json()["choices"][0]["message"]["content"].strip()
@@ -106,14 +104,36 @@ def call_groq(system: str, user: str, as_json: bool = False) -> str:
         raise LLMUnavailable(str(exc)) from exc
 
 
+def call_groq(system: str, user: str, as_json: bool = False) -> str:
+    extra: dict[str, Any] = {"response_format": {"type": "json_object"}} if as_json else {}
+    return _call_openai_style(
+        "https://api.groq.com/openai/v1/chat/completions",
+        os.environ.get("GROQ_API_KEY", ""), GROQ_MODEL, system, user, extra,
+    )
+
+
+def call_nvidia(system: str, user: str, as_json: bool = False) -> str:
+    # JSON mode tidak dipakai: prompt sudah meminta JSON dan pagar ``` dibuang saat parsing.
+    return _call_openai_style(
+        "https://integrate.api.nvidia.com/v1/chat/completions",
+        os.environ.get("NVIDIA_API_KEY", ""), NVIDIA_MODEL, system, user, {},
+    )
+
+
 def llm_available() -> bool:
-    return bool(os.environ.get("GROQ_API_KEY") or os.environ.get("GEMINI_API_KEY"))
+    keys = ("GROQ_API_KEY", "GEMINI_API_KEY", "NVIDIA_API_KEY")
+    return any(os.environ.get(k) for k in keys)
 
 
 def call_llm(system: str, user: str, as_json: bool = False) -> str:
-    """Groq dulu (cepat), Gemini sebagai cadangan; hanya yang punya key yang dicoba."""
-    last = LLMUnavailable("GROQ_API_KEY atau GEMINI_API_KEY belum dipasang")
-    for env, call in (("GROQ_API_KEY", call_groq), ("GEMINI_API_KEY", call_gemini)):
+    """Urutan: Groq, Gemini, NVIDIA (DeepSeek); hanya yang punya key yang dicoba."""
+    last = LLMUnavailable("Belum ada API key LLM yang dipasang")
+    providers = (
+        ("GROQ_API_KEY", call_groq),
+        ("GEMINI_API_KEY", call_gemini),
+        ("NVIDIA_API_KEY", call_nvidia),
+    )
+    for env, call in providers:
         if os.environ.get(env):
             try:
                 return call(system, user, as_json=as_json)
@@ -135,7 +155,8 @@ def answer_preset(preset: str) -> dict[str, Any]:
 
 def answer_question(question: str) -> dict[str, Any]:
     try:
-        plan = json.loads(call_llm(PLAN_PROMPT, question, as_json=True))
+        reply = call_llm(PLAN_PROMPT, question, as_json=True)
+        plan = json.loads(reply.removeprefix("```json").strip("`").strip())
         sql = plan.get("sql")
         if not sql:
             return _result(str(plan.get("answer") or "Data tidak tersedia."))

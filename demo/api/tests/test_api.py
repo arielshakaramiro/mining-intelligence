@@ -18,6 +18,7 @@ client = TestClient(main.app)
 def _no_real_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
 
 
 def test_select_on_allowed_table_returns_rows() -> None:
@@ -110,3 +111,20 @@ def test_groq_key_alone_enables_free_questions(monkeypatch: pytest.MonkeyPatch) 
     assert client.get("/api/health").json()["llm"] is True
     body = client.post("/api/ask", json={"question": "apa aturan APD?"}).json()
     assert body["answer"] == "Wajib helm."
+
+
+def test_nvidia_is_the_last_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("GROQ_API_KEY", "GEMINI_API_KEY", "NVIDIA_API_KEY"):
+        monkeypatch.setenv(name, "test")
+    monkeypatch.setattr(ask, "call_groq", _fail)
+    monkeypatch.setattr(ask, "call_gemini", _fail)
+    monkeypatch.setattr(ask, "call_nvidia", lambda *a, **k: "deepseek")
+    assert ask.call_llm("s", "u") == "deepseek"
+
+
+def test_fenced_json_plan_is_understood(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NVIDIA_API_KEY", "test")
+    reply = '```json\n{"sql": null, "answer": "Wajib rompi."}\n```'
+    monkeypatch.setattr(ask, "call_nvidia", lambda *a, **k: reply)
+    body = client.post("/api/ask", json={"question": "aturan rompi?"}).json()
+    assert body["answer"] == "Wajib rompi."
