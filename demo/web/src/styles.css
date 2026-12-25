@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body { @apply bg-base text-ink font-sans antialiased; font-variant-numeric: tabular-nums; }
+button, input { font: inherit; }
+:focus-visible { @apply outline outline-2 outline-offset-2 outline-warn; }
+
+@layer components {
+  .card { @apply rounded-lg border border-line bg-panel p-4; }
+  .title { @apply mb-3 text-sm font-semibold text-muted; }
+  .chip { @apply rounded border border-line px-3 py-1.5 text-sm hover:border-muted disabled:opacity-40; }
+}
