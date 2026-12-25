@@ -27,7 +27,9 @@
 
 **Tambahan:** tanya-data mendukung Groq (`openai/gpt-oss-120b`, utama) dan Gemini (cadangan)
 
-**Belum:** uji dengan API key Groq/Gemini asli, data rekaman asli, merge
+**Uji key asli:** key Groq dan Gemini dipasang di Vercel; dua pertanyaan bebas (EN, ID) di preview menjawab dan angkanya cocok dengan DB. Penyedia yang menjawab tidak dicatat
+
+**Belum:** data rekaman asli, merge
 
 ---
 
