@@ -25,9 +25,9 @@
 
 **Deploy:** preview Vercel (proyek `minetrack-replay`, root `demo`) berhasil; `/api/health`, `/api/replay`, dashboard, dan pertanyaan contoh dicek. Production belum di-deploy
 
-**Tambahan:** tanya-data mendukung Groq (`openai/gpt-oss-120b`, utama), Gemini (cadangan), dan DeepSeek via NVIDIA NIM (cadangan kedua; akses gratis untuk evaluasi saja)
+**Tambahan:** tanya-data mendukung Groq (`openai/gpt-oss-120b`, utama) dan Gemini (cadangan)
 
-**Belum:** uji dengan API key Groq/Gemini/NVIDIA asli, data rekaman asli, merge
+**Belum:** uji dengan API key Groq/Gemini asli, data rekaman asli, merge
 
 ---
 
