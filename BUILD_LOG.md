@@ -23,7 +23,9 @@
 - Upload dan factory reset tidak dibawa ke demo publik
 - Dikerjakan di luar urutan MILESTONES atas permintaan pemilik project
 
-**Belum:** deploy Vercel, uji dengan API key Gemini asli, data rekaman asli
+**Deploy:** preview Vercel (proyek `minetrack-replay`, root `demo`) berhasil; `/api/health`, `/api/replay`, dashboard, dan pertanyaan contoh dicek. Production belum di-deploy
+
+**Belum:** uji dengan API key Gemini asli, data rekaman asli, merge
 
 ---
 
