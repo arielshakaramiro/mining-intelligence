@@ -12,6 +12,21 @@
 ## Template Entry
 
 ```
+## [2026-12-25] — Demo replay untuk Vercel (`demo/`)
+
+**Dikerjakan:**
+- Dashboard baru (komponen terpisah, palet style_guide) yang memutar ulang event log
+- API FastAPI read-only + tanya-data NL→SQL dengan guardrail, data simulasi berseed, test & CI
+
+**Keputusan:**
+- Demo memanggil Gemini lewat REST, bukan LangChain/FAISS (ukuran fungsi serverless). `services/` tidak diubah
+- Upload dan factory reset tidak dibawa ke demo publik
+- Dikerjakan di luar urutan MILESTONES atas permintaan pemilik project
+
+**Belum:** deploy Vercel, uji dengan API key Gemini asli, data rekaman asli
+
+---
+
 ## [YYYY-MM-DD] — [Judul singkat sesi]
 
 **Dikerjakan:**

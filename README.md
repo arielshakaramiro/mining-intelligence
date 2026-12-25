@@ -11,6 +11,9 @@
 - **F5 · Cycle Time Analytics** — klasifikasi fase ekskavator (digging/swing/dumping) + durasi per siklus dari event log
 - **F6 · AI BI Agent** — tanya data operasional dalam bahasa natural ("berapa rata-rata cycle time minggu ini?") → jawaban berbasis SQL yang bisa diaudit
 
+## Demo replay
+Versi demo tanpa Docker (data simulasi) ada di [`demo/`](demo/README.md).
+
 ## Quick Start
 ```bash
 cp .env.example .env
