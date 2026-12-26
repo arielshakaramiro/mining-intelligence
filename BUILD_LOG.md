@@ -12,6 +12,21 @@
 ## Template Entry
 
 ```
+## [2026-12-26] — Rekaman contoh di Live Feed
+
+**Dikerjakan:**
+- Live Feed memutar 3 klip publik Wikimedia Commons (CC BY-SA 4.0, kredit tampil di bawah video), diputar langsung dari Wikimedia, tidak disalin ke repo
+- Tombol "Run detection" menjalankan model alat berat di browser pada video
+- Feed pipeline (`public/videos/`) muncul otomatis kalau file-nya ditambahkan
+
+**Keputusan:**
+- Klip diberi label rekaman contoh; bukan output pipeline fase/APD, dan log kejadian tetap dari data replay
+
+**Belum diuji:**
+- Deteksi pada ketiga klip asli (uji lokal memakai video buatan)
+
+---
+
 ## [2026-12-26] — Uji foto asli dan rilis
 
 **Dikerjakan:**

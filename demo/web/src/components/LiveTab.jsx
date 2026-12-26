@@ -17,6 +17,10 @@ const ZONES = [['LOADING_ZONE_01', 'Loading zone 01'], ['HAULING_ROAD_A', 'Haul 
 const CORNERS = ['left-4 top-4 border-l-2 border-t-2', 'right-4 top-4 border-r-2 border-t-2',
   'bottom-4 left-4 border-b-2 border-l-2', 'bottom-4 right-4 border-b-2 border-r-2'];
 
+function Corners() {
+  return CORNERS.map((c) => <div key={c} className={`pointer-events-none absolute z-10 h-6 w-6 border-accent-base ${c}`} />);
+}
+
 function SiteMap({ state, t }) {
   const machines = state.units.filter((u) => u.unit_type !== 'person' && u.present);
   return (
@@ -74,6 +78,7 @@ function Player({ item, t }) {
   return (
     <div>
       <div className="relative">
+        <Corners />
         {/* crossOrigin diperlukan agar piksel video dari Wikimedia bisa dibaca model */}
         <video ref={videoRef} src={item.src} crossOrigin="anonymous" controls autoPlay muted loop playsInline
           onError={() => setFailed(t.videoFailed)} className="aspect-video w-full object-contain" />
@@ -123,7 +128,7 @@ export default function LiveTab({ data, state, t }) {
           <Info t={t} id={item.page ? 'footage' : item.id} />
         </div>
         <div className="hud-panel relative bg-black p-1">
-          {CORNERS.map((c) => <div key={c} className={`pointer-events-none absolute z-10 h-6 w-6 border-accent-base ${c}`} />)}
+          {!item.src && <Corners />}
           <div className="pointer-events-none absolute right-12 top-6 z-10 border border-gray-800 bg-black/50 px-2 py-1 text-[10px] text-text-muted">
             {item.page ? t.sample : item.src ? t.recorded : t.replay}
           </div>
