@@ -25,7 +25,7 @@ jobs:
           mkdir -p models data/videos
           # Model web dipakai sebagai detektor, hanya untuk menguji sambungan antar-service.
           cp demo/web/public/models/excavator.onnx models/
-          url=$(grep -o "https://upload.wikimedia.org[^'\"]*" demo/web/src/footage.js | head -1)
+          url=$(node -e "import('./demo/web/src/footage.js').then(m=>console.log(m.FOOTAGE[0].src))")
           curl -fsSL -A "minetrack-ci (github.com/arielshakaramiro/mining-intelligence)" "$url" -o data/videos/source.webm
           ffmpeg -loglevel error -t 8 -i data/videos/source.webm -an -c:v libx264 data/videos/mining_sample.mp4
           docker compose run --rm -e MODEL_PATH=/app/models/excavator.onnx edge-inference
