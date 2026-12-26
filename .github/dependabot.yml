@@ -5,11 +5,19 @@ updates:
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 3
+    # Versi mayor dinaikkan manual (perlu migrasi), lihat docs/maintenance.md.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "npm"
     directory: "/services/dashboard"
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 3
+    # Versi mayor dinaikkan manual (perlu migrasi), lihat docs/maintenance.md.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
