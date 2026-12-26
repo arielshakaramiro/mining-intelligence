@@ -21,7 +21,7 @@
 | Kode | [`demo/`](demo/README.md) | `services/` |
 
 Model di web (`demo/web/public/models/excavator.onnx`) dilatih pada Alberta Construction Image
-Dataset (ACID), 10 kelas alat berat. Belum ada angka akurasi yang dipublikasikan untuk model ini.
+Dataset (ACID), 10 kelas alat berat. Belum ada angka akurasi yang dipublikasikan untuk model ini. Uji cepat 7 foto publik (2026-12-26): 5 terdeteksi benar, 1 dump truck terlewat, 1 bulldozer terbaca sebagai wheel loader — bukan pengukuran akurasi.
 
 ## Menjalankan lokal
 ```bash

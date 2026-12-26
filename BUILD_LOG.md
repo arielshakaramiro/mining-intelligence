@@ -12,6 +12,17 @@
 ## Template Entry
 
 ```
+## [2026-12-26] — Uji foto asli dan rilis
+
+**Dikerjakan:**
+- Uji tab Detection di preview Vercel dengan 7 foto alat berat dari Wikimedia Commons: 5 benar (2 excavator, 2 wheel loader, 1 dump truck), 1 dump truck terlewat, 1 bulldozer terbaca wheel loader
+- Gabung `feat/replay-demo` ke `master`, deploy production
+
+**Catatan:**
+- Sampel kecil, bukan evaluasi model. Akurasi belum diukur.
+
+---
+
 ## [2026-12-25] — Demo replay untuk Vercel (`demo/`)
 
 **Dikerjakan:**
