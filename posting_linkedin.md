@@ -1,8 +1,46 @@
-# Draf Postingan LinkedIn — MineTrack AI Progress
+# Draf Postingan LinkedIn — MineTrack AI
 
-Dokumen ini berisi draf postingan LinkedIn untuk mendokumentasikan perjalanan membangun proyek **MineTrack AI** secara publik. 
+## Draf utama: rilis (pakai yang ini)
+
+Lampirkan `docs/media/minetrack-demo.mp4`. Jangan sebut angka akurasi.
+
+### Bahasa Indonesia
+Saya merilis MineTrack AI, proyek portofolio tentang intelijen operasional tambang.
+
+Yang bisa dicoba langsung di browser:
+- Deteksi alat berat pada rekaman contoh atau foto/video sendiri (diproses di browser)
+- Utilisasi, dwell time per zona, dan cycle time ekskavator dari event log
+- Daftar pelanggaran APD
+- Tanya data dalam bahasa natural, dijawab lewat query SQL read-only yang bisa dilihat
+
+Catatan jujur: semua data operasional adalah simulasi, belum pernah dipakai di tambang, dan akurasi model belum saya ukur.
+
+Demo: https://minetrack-replay.vercel.app
+Kode: https://github.com/arielshakaramiro/mining-intelligence
+
+#AIEngineer #ComputerVision #LLM #Mining
+
+### English
+I've released MineTrack AI, a portfolio project on mining operations intelligence.
+
+What you can try in the browser:
+- Heavy-equipment detection on sample footage or your own photo/video (processed in the browser)
+- Utilisation, zone dwell time and excavator cycle time computed from event logs
+- A PPE violation log
+- Natural-language questions answered with read-only SQL you can inspect
+
+To be clear: all operational data is simulated, it has not been used at a real mine, and I have not measured model accuracy.
+
+Demo: https://minetrack-replay.vercel.app
+Code: https://github.com/arielshakaramiro/mining-intelligence
+
+Sample footage in the video: KEmel49, R a mueller, KaiKemmann (Wikimedia Commons, CC BY-SA 4.0).
 
 ---
+
+# Arsip draf mingguan
+
+> Draf lama di bawah ini belum diselaraskan dengan produk sekarang dan memuat klaim yang belum diverifikasi ulang. Jangan diposting tanpa dicek.
 
 ## 🚀 Minggu 1: Edge Inference & Tracker
 

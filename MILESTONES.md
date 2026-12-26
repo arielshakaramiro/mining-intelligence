@@ -4,6 +4,8 @@
 > Prinsip utama: **setiap checkpoint harus demoable**. Kalau minggu berjalan meleset, geser — jangan tumpuk.
 > Taruh file ini di **root repo**, sejajar dengan `CLAUDE.md` dan `BUILD_LOG.md`.
 
+> **Status 2026-12-27:** tanda centang menunjukkan hasil kerja ada (sebagian berdasarkan BUILD_LOG, tidak semua diuji ulang). Demo per checkpoint (screen recording) digantikan satu video demo rilis.
+
 ---
 
 ## Aturan Anti-Overscope (baca sebelum mulai tiap minggu)
@@ -19,21 +21,21 @@
 ## Fase 1 — Core Tracking (Minggu 1–3) → Checkpoint v0.1
 
 ### Minggu 1 — Loop inferensi end-to-end
-- [ ] Video sampel tambang (2–3 klip) masuk `data/videos/`
-- [ ] Service `edge-inference` jalan: video → YOLO26 (ONNX) → deteksi bounding box
-- [ ] ByteTrack aktif: ID kendaraan persisten antar frame
+- [ ] Video sampel tambang (2–3 klip) masuk `data/videos/` _(video tidak disimpan di repo)_
+- [x] Service `edge-inference` jalan: video → YOLO26 (ONNX) → deteksi bounding box
+- [ ] ByteTrack aktif: ID kendaraan persisten antar frame _(diganti tracker SORT centroid, lihat BUILD_LOG)_
 - **DoD:** `docker compose up` → log deteksi + track ID muncul di console, tanpa crash selama 1 klip penuh.
 - **Jangan:** tuning threshold berlebihan, ganti tracker ke BoT-SORT "buat coba-coba".
 
 ### Minggu 2 — Event pipeline & storage
-- [ ] Refactor output inferensi jadi **event-based logging** (lihat `docs/Arsitektur.md` §5): `track_started`, `zone_entered`, `zone_exited`, `track_lost`
-- [ ] Event dikirim ke service `api` (FastAPI) → tersimpan di SQLite (skema `events`)
-- [ ] Definisi zona via file konfigurasi polygon sederhana (`zones.json`)
+- [x] Refactor output inferensi jadi **event-based logging** (lihat `docs/Arsitektur.md` §5): `track_started`, `zone_entered`, `zone_exited`, `track_lost`
+- [x] Event dikirim ke service `api` (FastAPI) → tersimpan di SQLite (skema `events`)
+- [x] Definisi zona via file konfigurasi polygon sederhana (`zones.json`)
 - **DoD:** Query `GET /events?unit_id=...` mengembalikan riwayat event satu unit dari satu klip.
 
 ### Minggu 3 — Analytics dasar + dashboard v0
-- [ ] Endpoint analytics: utilization %, idle time, dwell time per zona (dihitung dari event, bukan dari stream)
-- [ ] Dashboard React: 1 halaman — tabel unit aktif + 2 chart (Recharts)
+- [x] Endpoint analytics: utilization %, idle time, dwell time per zona (dihitung dari event, bukan dari stream)
+- [x] Dashboard React: 1 halaman — tabel unit aktif + 2 chart (Recharts)
 - **DoD / Checkpoint v0.1:** Demo lokal utuh: play video → dashboard menampilkan angka. **Rekam screen recording 1 menit** — ini aset LinkedIn pertama.
 
 ---
@@ -41,19 +43,19 @@
 ## Fase 2 — Safety / PPE (Minggu 4–6) → Checkpoint v0.2
 
 ### Minggu 4 — Model PPE
-- [ ] Pilih dataset PPE publik (mis. SH17 / CHV / hard-hat dataset di Roboflow) — **jangan labeling manual di fase ini**
-- [ ] Latih / pakai pretrained PPE detector (helm, rompi) sebagai **model terpisah** dari detektor kendaraan (prinsip webinar Q8: pisahkan model biar mudah maintain)
-- [ ] Export ONNX, integrasi lewat abstraksi `BaseDetector` yang sudah ada
+- [x] Pilih dataset PPE publik (mis. SH17 / CHV / hard-hat dataset di Roboflow) — **jangan labeling manual di fase ini**
+- [x] Latih / pakai pretrained PPE detector (helm, rompi) sebagai **model terpisah** dari detektor kendaraan (prinsip webinar Q8: pisahkan model biar mudah maintain)
+- [x] Export ONNX, integrasi lewat abstraksi `BaseDetector` yang sudah ada
 - **DoD:** PPE detector jalan di klip berisi pekerja, hasil deteksi masuk log.
 
 ### Minggu 5 — Alert pipeline
-- [ ] Event baru: `ppe_violation` (jenis pelanggaran, timestamp, snapshot frame path)
-- [ ] Endpoint `GET /violations` + penyimpanan snapshot
-- [ ] Aturan cooldown (1 pelanggaran per orang per N detik) supaya tidak spam
+- [x] Event baru: `ppe_violation` (jenis pelanggaran, timestamp, snapshot frame path)
+- [x] Endpoint `GET /violations` + penyimpanan snapshot
+- [x] Aturan cooldown (1 pelanggaran per orang per N detik) supaya tidak spam
 - **DoD:** Satu klip pelanggaran menghasilkan daftar violation yang masuk akal (tanpa duplikat beruntun).
 
 ### Minggu 6 — Safety tab di dashboard
-- [ ] Tab "Safety": daftar pelanggaran + snapshot + chart pelanggaran per jam
+- [x] Tab "Safety": daftar pelanggaran + snapshot + chart pelanggaran per jam
 - **DoD / Checkpoint v0.2:** Demo 2 kapabilitas (tracking + safety). Rekam demo ke-2. Update README.
 
 ---
@@ -61,17 +63,17 @@
 ## Fase 3 — Cycle Time Analytics (Minggu 7–9) → Checkpoint v0.3
 
 ### Minggu 7 — Klasifikasi fase ekskavator (versi pragmatis)
-- [ ] Mulai dari **heuristik/rule-based** di atas output tracking (dinamika bbox: posisi arm, arah gerak, overlap dengan truk) untuk membedakan `digging / swing / dumping / idle`
+- [x] Mulai dari **heuristik/rule-based** di atas output tracking (dinamika bbox: posisi arm, arah gerak, overlap dengan truk) untuk membedakan `digging / swing / dumping / idle`
 - [ ] Kalau heuristik mentok, baru naik ke classifier ringan (frame-level, MobileNet) — **keputusan didokumentasikan di BUILD_LOG**
 - **DoD:** Satu klip ekskavator menghasilkan urutan fase yang "masuk akal secara kasat mata" (verifikasi manual, bukan metrik).
 
 ### Minggu 8 — Event-based cycle logging
-- [ ] Event: `phase_started` / `phase_ended` per unit — durasi dihitung **dari log, bukan dari stream** (insight kunci webinar Q8, sebut ini eksplisit di dokumentasi)
-- [ ] Agregasi: cycle time per siklus, rata-rata per unit per hari
+- [x] Event: `phase_started` / `phase_ended` per unit — durasi dihitung **dari log, bukan dari stream** (insight kunci webinar Q8, sebut ini eksplisit di dokumentasi)
+- [x] Agregasi: cycle time per siklus, rata-rata per unit per hari
 - **DoD:** Output seperti: `Ekskavator #2: digging 26s, swing 8s, dumping 12s — cycle 46s`.
 
 ### Minggu 9 — Cycle analytics di dashboard
-- [ ] Tab "Productivity": tabel cycle per unit, chart tren cycle time, highlight anomali (cycle > 1.5× rata-rata)
+- [x] Tab "Productivity": tabel cycle per unit, chart tren cycle time, highlight anomali (cycle > 1.5× rata-rata)
 - **DoD / Checkpoint v0.3:** Demo 3 kapabilitas. Rekam demo ke-3.
 
 ---
@@ -79,20 +81,20 @@
 ## Fase 4 — BI Agent + Rilis (Minggu 10–12) → v1.0
 
 ### Minggu 10 — SQL Agent di atas event database
-- [ ] Service baru `bi-agent` (tier cloud): LangChain SQL agent → SQLite (read-only!)
-- [ ] Guardrail: whitelist tabel, read-only connection, batas baris hasil
+- [x] Service baru `bi-agent` (tier cloud): LangChain SQL agent → SQLite (read-only!)
+- [x] Guardrail: whitelist tabel, read-only connection, batas baris hasil
 - **DoD:** Pertanyaan natural language ("berapa rata-rata cycle time minggu ini?", "ada berapa pelanggaran APD hari ini?") terjawab benar dari data demo.
 
 ### Minggu 11 — Chat UI + konteks dokumen
-- [ ] Panel chat di dashboard → endpoint `POST /ask`
-- [ ] (Opsional, hanya jika waktu sisa) RAG kecil atas dokumen SOP dummy untuk menunjukkan hybrid SQL + dokumen
+- [x] Panel chat di dashboard → endpoint `POST /ask`
+- [x] (Opsional, hanya jika waktu sisa) RAG kecil atas dokumen SOP dummy untuk menunjukkan hybrid SQL + dokumen
 - **DoD:** Demo: manager non-teknis bertanya via chat, jawaban muncul dengan angka dari database.
 
 ### Minggu 12 — Polish & rilis
-- [ ] Deploy demo: API di Railway, dashboard di Vercel (sesuai `docs/deployment.md`)
-- [ ] README final + arsitektur diagram + 3 GIF demo
-- [ ] Video demo 2–3 menit (alur cerita: masalah tambang → solusi → demo tiap modul)
-- [ ] Tulisan LinkedIn (bisa seri 3 post: safety, cycle time, BI agent)
+- [x] Deploy demo: API di Railway, dashboard di Vercel (sesuai `docs/deployment.md`) _(Vercel saja, tanpa Railway)_
+- [x] README final + arsitektur diagram + 3 GIF demo
+- [x] Video demo 2–3 menit (alur cerita: masalah tambang → solusi → demo tiap modul) _(±2 menit, bisu dengan teks; `docs/media/`)_
+- [x] Tulisan LinkedIn (bisa seri 3 post: safety, cycle time, BI agent) _(draf di `posting_linkedin.md`, belum diposting)_
 - **DoD / v1.0:** Link publik bisa dibuka orang lain tanpa bantuan kamu.
 
 ---

@@ -690,3 +690,20 @@
 
 **Next steps:**
 - Mulai Minggu 1 di `rencana-jangka-panjang.md`: riset & kumpulkan/label sample data awal
+
+---
+
+## [2026-12-27] — Penutupan rilis: CI, Docker, dependency, dan materi demo
+
+**Dikerjakan:**
+- CI sekarang jalan di `master`; lint dan test lulus. Workflow baru `docker.yml` membangun 4 image dan menguji alur edge → api → bi-agent (termasuk tulis ditolak pada koneksi `mode=ro`).
+- Perbaikan wiring compose: alamat API untuk edge, mount `config/`, path database, volume database bi-agent (WAL butuh tulis `-shm`; koneksi tetap `mode=ro`).
+- Pembaruan dependency minor/patch dari Dependabot; major dikerjakan manual.
+- GIF dan video demo di `docs/media/`. Deteksi dan tanya-data diambil dari production; tab grafik direkam dari build lokal dengan data replay yang sama.
+- README, MILESTONES, draf LinkedIn diselaraskan. Klaim ByteTrack di README diganti: yang dipakai tracker SORT centroid buatan sendiri.
+
+**Belum/diketahui:**
+- Akurasi model belum diukur.
+- Upload video dari dashboard tidak jalan di Docker (container `api` tanpa kode edge).
+- LLM lokal (Ollama) di Docker belum diuji.
+- `docs/PRD.md` dan `docs/Arsitektur.md` masih menyebut ByteTrack sebagai desain awal.
