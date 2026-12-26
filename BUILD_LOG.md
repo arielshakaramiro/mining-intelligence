@@ -22,8 +22,9 @@
 **Keputusan:**
 - Klip diberi label rekaman contoh; bukan output pipeline fase/APD, dan log kejadian tetap dari data replay
 
-**Belum diuji:**
-- Deteksi pada ketiga klip asli (uji lokal memakai video buatan)
+**Diuji di production:**
+- "Run detection" pada ketiga klip menampilkan kotak deteksi (klip truk dan quarry sekitar 230 ms/frame di Mac)
+- Terlihat satu kotak ganda dengan confidence rendah (wheel loader) di klip quarry; akurasi belum diukur
 
 ---
 
