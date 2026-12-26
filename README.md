@@ -4,6 +4,8 @@
 
 > ⚠️ Status: MVP portofolio/demo. Arsitektur edge-to-cloud **disimulasikan** via Docker resource limits — bukan deployment hardware fisik. BI Agent memakai LLM via API (roadmap: LLM lokal). Lihat `docs/Arsitektur.md` §7 untuk batasan simulasi.
 
+**Demo web:** https://minetrack-replay.vercel.app (data simulasi)
+
 ## Fitur (MVP v2.0)
 - **F1–F2 · Fleet Tracking** — deteksi alat berat (YOLO26) + multi-object tracking (ByteTrack) dengan ID persisten
 - **F3 · Utilization Analytics** — utilization %, idle time, dwell time per zona (event-based)
