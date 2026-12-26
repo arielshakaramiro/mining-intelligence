@@ -14,6 +14,7 @@ Tingkat 2 — hanya jika GEMINI_API_KEY tersedia (skip di CI):
 Menjalankan:
   pytest services/bi-agent/tests/test_benchmark.py -v
 """
+
 import os
 import pathlib
 import sqlite3
@@ -47,6 +48,7 @@ def _ro_conn() -> sqlite3.Connection:
 
 
 # ----------------------------- Tingkat 1 -----------------------------
+
 
 def test_benchmark_file_exists_and_nonempty():
     """benchmark.yaml ada dan berisi pertanyaan (bukan stub kosong lagi)."""
@@ -106,6 +108,7 @@ def test_ground_truth_sql_matches_expected(item):
 
 
 # ----------------------------- Tingkat 2 -----------------------------
+
 
 @pytest.mark.skipif(
     not os.environ.get("GEMINI_API_KEY"),

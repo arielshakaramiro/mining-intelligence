@@ -5,6 +5,7 @@ berbasis ONNX. Dipanggil per-frame pada crop ekskavator.
 
 Menjalankan model terpisah sesuai prinsip CLAUDE.md §4.
 """
+
 import json
 import os
 from collections import deque

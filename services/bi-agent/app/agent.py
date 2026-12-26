@@ -3,10 +3,11 @@
 Guardrail WAJIB (CLAUDE.md §4):
   - koneksi SQLite mode=ro (read-only)
   - data kosong -> jawab "data tidak tersedia", DILARANG mengekstrapolasi/mengarang
-  - Hybrid Agent bisa menjawab: 
+  - Hybrid Agent bisa menjawab:
     1) Query SQL (Berapa idle time?) via SQLDatabaseToolkit
     2) Query Aturan (Apa sanksi SOP tidak pakai helm?) via VectorDB Retriever
 """
+
 import os
 import pathlib
 from typing import Any
@@ -30,12 +31,16 @@ DEFAULT_LOCAL_MODEL = "mistral"
 GUARDRAIL_PREAMBLE = (
     "Kamu adalah asisten analisis data dan kebijakan untuk operasi tambang MineTrack AI. "
     "Kamu memiliki DUA jenis alat/tools utama:\n"
-    "1. SQL Database: Gunakan alat ini JIKA DAN HANYA JIKA pertanyaan membutuhkan data kuantitatif, "
-    "angka agregasi, atau perhitungan metrik dari database (misal: jumlah pelanggaran, durasi idle). "
-    "Jika alat SQL tidak mengembalikan hasil, jawab 'data tidak tersedia'. JANGAN mengarang angka.\n"
+    "1. SQL Database: Gunakan alat ini JIKA DAN HANYA JIKA pertanyaan membutuhkan data "
+    "kuantitatif, "
+    "angka agregasi, atau perhitungan metrik dari database (misal: jumlah pelanggaran, "
+    "durasi idle). "
+    "Jika alat SQL tidak mengembalikan hasil, jawab 'data tidak tersedia'. JANGAN mengarang "
+    "angka.\n"
     "2. SOP/Aturan Retriever: Gunakan alat ini JIKA pertanyaan menanyakan aturan, pedoman, "
     "kebijakan, batasan durasi, atau sanksi operasional perusahaan. "
-    "Jika kedua alat tidak memiliki jawaban (contoh: pengetahuan umum di luar tambang), tolak pertanyaan dengan sopan. "
+    "Jika kedua alat tidak memiliki jawaban (contoh: pengetahuan umum di luar tambang), "
+    "tolak pertanyaan dengan sopan. "
     "Jawablah dengan ringkas dan profesional."
 )
 
@@ -78,7 +83,10 @@ def build_rag_tool() -> Tool | None:
     db_dir = base_dir / "data" / "faiss_index"
 
     if not os.path.exists(db_dir):
-        print("Peringatan: VectorDB FAISS tidak ditemukan. Jalankan 'ingest_docs.py' dulu. Fitur RAG dinonaktifkan.")
+        print(
+            "Peringatan: VectorDB FAISS tidak ditemukan. Jalankan 'ingest_docs.py' dulu. "
+            "Fitur RAG dinonaktifkan."
+        )
         return None
 
     # Offline-first (Arsitektur.md §6): model embedding all-MiniLM-L6-v2 sudah ter-cache
@@ -89,9 +97,11 @@ def build_rag_tool() -> Tool | None:
 
     try:
         embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
-        vectorstore = FAISS.load_local(str(db_dir), embeddings, allow_dangerous_deserialization=True)
+        vectorstore = FAISS.load_local(
+            str(db_dir), embeddings, allow_dangerous_deserialization=True
+        )
         retriever = vectorstore.as_retriever(search_kwargs={"k": 2})
-        
+
         def query_sop(query: str) -> str:
             docs = retriever.get_relevant_documents(query)
             if not docs:
@@ -101,7 +111,10 @@ def build_rag_tool() -> Tool | None:
         return Tool(
             name="SOP_Retriever",
             func=query_sop,
-            description="Berguna untuk mencari aturan operasional, kebijakan, sanksi, batas waktu, dan SOP keselamatan perusahaan tambang. Inputkan kata kunci pencariannya."
+            description=(
+                "Berguna untuk mencari aturan operasional, kebijakan, sanksi, batas waktu, dan "
+                "SOP keselamatan perusahaan tambang. Inputkan kata kunci pencariannya."
+            ),
         )
     except Exception as e:
         print(f"Gagal memuat RAG Tool: {e}")
@@ -127,7 +140,7 @@ def build_agent(db: SQLDatabase, llm: Any) -> Any:
         verbose=False,
         max_iterations=10,
         handle_parsing_errors=True,
-        return_intermediate_steps=True
+        return_intermediate_steps=True,
     )
 
 

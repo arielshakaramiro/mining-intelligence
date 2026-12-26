@@ -10,6 +10,7 @@ data CC0, model ini sepenuhnya milik project (bukan pinjam weight tak berlisensi
 Peta kelas TIDAK di-hardcode: dibaca dari file JSON pendamping (`<model>.classes.json`)
 yang ditulis notebook dari `model.names` asli. Ini mencegah salah tebak urutan index.
 """
+
 import json
 import os
 from typing import Any
@@ -54,13 +55,16 @@ class ExcavatorDetector(BaseDetector):
         # 1. Muat peta kelas asli (ditulis notebook dari model.names)
         classes_path = os.path.splitext(model_path)[0] + ".classes.json"
         if os.path.exists(classes_path):
-            with open(classes_path, "r") as f:
+            with open(classes_path) as f:
                 raw = json.load(f)
             # JSON key selalu string → konversi ke int index
             self.classes = {int(k): v for k, v in raw.items()}
             print(f"  Peta kelas dimuat dari {os.path.basename(classes_path)}: {self.classes}")
         else:
-            print(f"  ⚠️  {os.path.basename(classes_path)} tidak ada — pakai DEFAULT_ACID_CLASSES (mungkin tidak akurat!)")
+            print(
+                f"  ⚠️  {os.path.basename(classes_path)} tidak ada — pakai "
+                f"DEFAULT_ACID_CLASSES (mungkin tidak akurat!)"
+            )
 
         # 2. Inisialisasi ONNX session
         providers = ["CPUExecutionProvider"]
@@ -113,7 +117,9 @@ class ExcavatorDetector(BaseDetector):
 
         top, bottom = int(round(dh - 0.1)), int(round(dh + 0.1))
         left, right = int(round(dw - 0.1)), int(round(dw + 0.1))
-        img = cv2.copyMakeBorder(img, top, bottom, left, right, cv2.BORDER_CONSTANT, value=(114, 114, 114))
+        img = cv2.copyMakeBorder(
+            img, top, bottom, left, right, cv2.BORDER_CONSTANT, value=(114, 114, 114)
+        )
 
         img = img[:, :, ::-1].transpose(2, 0, 1)  # BGR->RGB, HWC->CHW
         img = np.ascontiguousarray(img)
@@ -172,10 +178,12 @@ class ExcavatorDetector(BaseDetector):
                 y2 = max(0.0, min(y2, float(orig_h)))
 
                 if x2 > x1 and y2 > y1:
-                    detections.append(Detection(
-                        bbox=(x1, y1, x2, y2),
-                        class_name=class_name,
-                        confidence=score,
-                    ))
+                    detections.append(
+                        Detection(
+                            bbox=(x1, y1, x2, y2),
+                            class_name=class_name,
+                            confidence=score,
+                        )
+                    )
 
         return detections

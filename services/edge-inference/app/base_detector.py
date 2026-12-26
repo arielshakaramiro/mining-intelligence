@@ -4,6 +4,7 @@ Alasan maintainability: YOLO26 masih relatif baru dan ekosistem YOLO cepat berub
 Dengan interface ini, ganti model (YOLO26 -> versi lain / RF-DETR) cukup buat
 implementasi baru tanpa menyentuh pipeline tracking & analytics.
 """
+
 from abc import ABC, abstractmethod
 from typing import Any
 

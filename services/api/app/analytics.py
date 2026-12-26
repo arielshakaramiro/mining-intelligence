@@ -4,8 +4,10 @@ Dihitung berdasarkan event log dari database, BUKAN dari stream video
 untuk menjamin ketahanan terhadap lag stream (offline-first architecture).
 Formula sesuai dengan docs/dokumentasi_teknis.md §4.
 """
-from datetime import datetime, timezone
+
+from datetime import UTC, datetime
 from typing import Any
+
 
 def parse_ts(ts_str: str) -> datetime:
     """Parse ISO8601 string ke datetime UTC object."""
@@ -15,7 +17,8 @@ def parse_ts(ts_str: str) -> datetime:
         return datetime.fromisoformat(ts_str)
     except ValueError:
         # Fallback in case of weird parsing errors
-        return datetime.now(timezone.utc)
+        return datetime.now(UTC)
+
 
 def calculate_utilization(events: list[dict[str, Any]], unit_id: str) -> dict[str, Any]:
     """
@@ -32,7 +35,7 @@ def calculate_utilization(events: list[dict[str, Any]], unit_id: str) -> dict[st
             "idle_time_sec": 0.0,
             "active_time_sec": 0.0,
             "zones_dwell": {},
-            "status": "offline"
+            "status": "offline",
         }
 
     # Pastikan terurut berdasarkan waktu tertua -> terbaru
@@ -83,7 +86,7 @@ def calculate_utilization(events: list[dict[str, Any]], unit_id: str) -> dict[st
         diff = (last_event_ts - zstart).total_seconds()
         zones_dwell[zid] = zones_dwell.get(zid, 0.0) + max(0, diff)
 
-    # Utilization (Untuk MVP ini kita asumsikan observed_time = waktu dari event pertama hingga terakhir)
+    # Utilization (MVP: observed_time = rentang dari event pertama sampai terakhir)
     first_event_ts = parse_ts(events_sorted[0]["ts"])
     observed_time_sec = (last_event_ts - first_event_ts).total_seconds()
 
@@ -103,5 +106,5 @@ def calculate_utilization(events: list[dict[str, Any]], unit_id: str) -> dict[st
         "idle_time_sec": round(idle_time_sec, 1),
         "active_time_sec": round(active_time_sec, 1),
         "zones_dwell": {k: round(v, 1) for k, v in zones_dwell.items()},
-        "status": last_known_status
+        "status": last_known_status,
     }

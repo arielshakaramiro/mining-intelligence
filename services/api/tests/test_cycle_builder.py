@@ -7,12 +7,12 @@ Mem-feed urutan phase event ke DB in-memory, lalu memastikan:
 
 Menjalankan: pytest services/api/tests/test_cycle_builder.py -v
 """
+
 import json
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
-
 from app import cycle_builder
 
 
@@ -45,7 +45,7 @@ def _make_db() -> sqlite3.Connection:
 def _emit_phase_events(conn, unit_id, sequence, start=None):
     """sequence = list of (phase, duration_s). Tulis phase_started/phase_ended berpasangan."""
     if start is None:
-        start = datetime(2026, 7, 24, 8, 0, 0, tzinfo=timezone.utc)
+        start = datetime(2026, 7, 24, 8, 0, 0, tzinfo=UTC)
     t = start
     cur = conn.cursor()
     for phase, dur in sequence:
@@ -67,11 +67,15 @@ def _emit_phase_events(conn, unit_id, sequence, start=None):
 def test_full_cycle_durations():
     """DoD: digging 26s, swing 8s, dumping 12s -> total 46s."""
     conn = _make_db()
-    _emit_phase_events(conn, "EXC-2", [
-        ("digging", 26.0),
-        ("swing", 8.0),
-        ("dumping", 12.0),
-    ])
+    _emit_phase_events(
+        conn,
+        "EXC-2",
+        [
+            ("digging", 26.0),
+            ("swing", 8.0),
+            ("dumping", 12.0),
+        ],
+    )
 
     n_phases, n_cycles = cycle_builder.rebuild_all(conn)
     assert n_phases == 3
@@ -89,24 +93,36 @@ def test_full_cycle_durations():
 def test_incomplete_cycle_dropped():
     """Fase tak lengkap (digging -> swing, TANPA dumping) tidak jadi cycle."""
     conn = _make_db()
-    _emit_phase_events(conn, "EXC-3", [
-        ("digging", 20.0),
-        ("swing", 5.0),
-        # tidak ada dumping -> siklus tidak utuh
-    ])
+    _emit_phase_events(
+        conn,
+        "EXC-3",
+        [
+            ("digging", 20.0),
+            ("swing", 5.0),
+            # tidak ada dumping -> siklus tidak utuh
+        ],
+    )
 
     n_phases, n_cycles = cycle_builder.rebuild_all(conn)
-    assert n_phases == 2       # phases tetap tercatat
-    assert n_cycles == 0       # tapi tidak ada cycle utuh
+    assert n_phases == 2  # phases tetap tercatat
+    assert n_cycles == 0  # tapi tidak ada cycle utuh
 
 
 def test_two_cycles():
     """Dua siklus berturut dari satu unit -> 2 cycle."""
     conn = _make_db()
-    _emit_phase_events(conn, "EXC-4", [
-        ("digging", 25.0), ("swing", 7.0), ("dumping", 10.0),
-        ("digging", 30.0), ("swing", 9.0), ("dumping", 11.0),
-    ])
+    _emit_phase_events(
+        conn,
+        "EXC-4",
+        [
+            ("digging", 25.0),
+            ("swing", 7.0),
+            ("dumping", 10.0),
+            ("digging", 30.0),
+            ("swing", 9.0),
+            ("dumping", 11.0),
+        ],
+    )
 
     n_phases, n_cycles = cycle_builder.rebuild_all(conn)
     assert n_phases == 6
@@ -125,13 +141,17 @@ def test_multi_scoop_single_cycle():
     Durasi tiap fase inti diakumulasi; cycle ditutup oleh dumping.
     """
     conn = _make_db()
-    _emit_phase_events(conn, "EXC-7", [
-        ("digging", 6.0),
-        ("swing", 2.0),
-        ("digging", 5.0),   # scoop kedua sebelum menuang
-        ("swing", 2.0),
-        ("dumping", 10.0),
-    ])
+    _emit_phase_events(
+        conn,
+        "EXC-7",
+        [
+            ("digging", 6.0),
+            ("swing", 2.0),
+            ("digging", 5.0),  # scoop kedua sebelum menuang
+            ("swing", 2.0),
+            ("dumping", 10.0),
+        ],
+    )
 
     n_phases, n_cycles = cycle_builder.rebuild_all(conn)
     assert n_phases == 5
@@ -140,8 +160,8 @@ def test_multi_scoop_single_cycle():
     cur = conn.cursor()
     cur.execute("SELECT * FROM cycles WHERE unit_id='EXC-7'")
     cycle = cur.fetchone()
-    assert cycle["digging_s"] == pytest.approx(11.0)   # 6 + 5
-    assert cycle["swing_s"] == pytest.approx(4.0)       # 2 + 2
+    assert cycle["digging_s"] == pytest.approx(11.0)  # 6 + 5
+    assert cycle["swing_s"] == pytest.approx(4.0)  # 2 + 2
     assert cycle["dumping_s"] == pytest.approx(10.0)
     assert cycle["total_s"] == pytest.approx(25.0)
 
@@ -149,13 +169,19 @@ def test_multi_scoop_single_cycle():
 def test_short_cycle_below_min_dropped():
     """Cycle utuh tapi total < MIN_CYCLE_S (10s) dibuang sebagai noise rule-based."""
     conn = _make_db()
-    _emit_phase_events(conn, "EXC-9", [
-        ("digging", 2.0), ("swing", 0.5), ("dumping", 3.0),   # total 5.5s < 10s
-    ])
+    _emit_phase_events(
+        conn,
+        "EXC-9",
+        [
+            ("digging", 2.0),
+            ("swing", 0.5),
+            ("dumping", 3.0),  # total 5.5s < 10s
+        ],
+    )
 
     n_phases, n_cycles = cycle_builder.rebuild_all(conn)
-    assert n_phases == 3       # phases tetap tercatat (source apa adanya)
-    assert n_cycles == 0       # tapi cycle pendek tidak dicatat
+    assert n_phases == 3  # phases tetap tercatat (source apa adanya)
+    assert n_cycles == 0  # tapi cycle pendek tidak dicatat
 
 
 def test_build_units_from_events():
@@ -164,8 +190,13 @@ def test_build_units_from_events():
     cur = conn.cursor()
     cur.execute(
         "INSERT INTO events (ts, source, event_type, unit_id, payload_json) VALUES (?,?,?,?,?)",
-        ("2026-07-24T08:00:00+00:00", "edge-01", "track_started", "excavator-26",
-         json.dumps({"class_name": "excavator"})),
+        (
+            "2026-07-24T08:00:00+00:00",
+            "edge-01",
+            "track_started",
+            "excavator-26",
+            json.dumps({"class_name": "excavator"}),
+        ),
     )
     # unit tanpa class_name -> derive dari prefix
     cur.execute(
@@ -198,12 +229,16 @@ def test_build_units_from_events():
 def test_idle_does_not_break_cycle():
     """Idle singkat (< IDLE_GAP_MAX) di tengah siklus tidak memutus cycle."""
     conn = _make_db()
-    _emit_phase_events(conn, "EXC-5", [
-        ("digging", 20.0),
-        ("idle", 3.0),      # jeda singkat
-        ("swing", 8.0),
-        ("dumping", 12.0),
-    ])
+    _emit_phase_events(
+        conn,
+        "EXC-5",
+        [
+            ("digging", 20.0),
+            ("idle", 3.0),  # jeda singkat
+            ("swing", 8.0),
+            ("dumping", 12.0),
+        ],
+    )
 
     n_phases, n_cycles = cycle_builder.rebuild_all(conn)
     assert n_cycles == 1

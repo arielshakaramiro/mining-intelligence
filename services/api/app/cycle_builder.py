@@ -15,6 +15,7 @@ Formula (dokumentasi_teknis.md §4):
                     cycle jika gap < IDLE_GAP_MAX (default 20s).
   total_cycle_s   = Σ digging_s + Σ swing_s + Σ dumping_s (dalam satu cycle)
 """
+
 import json
 import os
 import sqlite3
@@ -80,10 +81,13 @@ def build_phases(conn: sqlite3.Connection) -> int:
             if unit_id in open_phase:
                 started_phase, ts_started = open_phase.pop(unit_id)
                 duration = (_parse_ts(ts) - _parse_ts(ts_started)).total_seconds()
-                cur.execute("""
+                cur.execute(
+                    """
                     INSERT INTO phases (unit_id, phase, ts_started, ts_ended, duration_s)
                     VALUES (?, ?, ?, ?, ?)
-                """, (unit_id, started_phase, ts_started, ts, max(0.0, duration)))
+                """,
+                    (unit_id, started_phase, ts_started, ts, max(0.0, duration)),
+                )
                 count += 1
 
     conn.commit()
@@ -179,12 +183,22 @@ def _build_cycles_for_unit(cur: sqlite3.Cursor, unit_id: str, phases: list) -> i
             if total < MIN_CYCLE_S:
                 i = j  # cycle terbentuk tapi di bawah ambang → lewati, jangan catat
                 continue
-            cur.execute("""
-                INSERT INTO cycles (unit_id, ts_started, ts_ended, digging_s, swing_s, dumping_s, total_s)
+            cur.execute(
+                """
+                INSERT INTO cycles (unit_id, ts_started, ts_ended,
+                    digging_s, swing_s, dumping_s, total_s)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (unit_id, ts_start, ts_end,
-                  round(durations["digging"], 1), round(durations["swing"], 1),
-                  round(durations["dumping"], 1), round(total, 1)))
+            """,
+                (
+                    unit_id,
+                    ts_start,
+                    ts_end,
+                    round(durations["digging"], 1),
+                    round(durations["swing"], 1),
+                    round(durations["dumping"], 1),
+                    round(total, 1),
+                ),
+            )
             count += 1
             i = j  # lanjut setelah siklus ini
         else:
@@ -225,7 +239,7 @@ def build_units(conn: sqlite3.Connection) -> int:
         if class_name:
             unit_types[unit_id] = _normalize_unit_type(class_name)
         elif unit_id not in unit_types:
-            # Fallback: derive dari prefix sebelum tanda '-' terakhir ("dump_truck-100" -> "dump_truck")
+            # Fallback: ambil prefix sebelum tanda '-' terakhir ("dump_truck-100" -> "dump_truck")
             prefix = unit_id.rsplit("-", 1)[0] if "-" in unit_id else "unknown"
             unit_types[unit_id] = _normalize_unit_type(prefix)
 

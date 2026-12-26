@@ -8,6 +8,7 @@ Classes target dari pre-trained COCO (karena ini versi MVP belum fine-tune):
 - 7: truck -> "haul_truck" (sebagai placeholder semua truk/alat berat besar)
 Nanti saat menggunakan model yang sudah di-finetune, peta indeks ini akan disesuaikan.
 """
+
 from typing import Any
 
 import cv2
@@ -103,7 +104,9 @@ class YOLOONNXDetector(BaseDetector):
         # Tambahkan padding (gray color 114)
         top, bottom = int(round(dh - 0.1)), int(round(dh + 0.1))
         left, right = int(round(dw - 0.1)), int(round(dw + 0.1))
-        img = cv2.copyMakeBorder(img, top, bottom, left, right, cv2.BORDER_CONSTANT, value=(114, 114, 114))
+        img = cv2.copyMakeBorder(
+            img, top, bottom, left, right, cv2.BORDER_CONSTANT, value=(114, 114, 114)
+        )
 
         # Konversi color BGR ke RGB, lalu HWC ke CHW
         img = img[:, :, ::-1].transpose(2, 0, 1)  # BGR to RGB, to 3xHxW
@@ -123,7 +126,7 @@ class YOLOONNXDetector(BaseDetector):
         ratio: float,
         dw: float,
         dh: float,
-        conf_threshold: float
+        conf_threshold: float,
     ) -> list[Detection]:
         """Pilah box hasil prediksi dan konversi kembali ke koordinat frame asli."""
         # Output transpose ke [1, num_boxes, num_classes + 4]
@@ -148,11 +151,13 @@ class YOLOONNXDetector(BaseDetector):
                 x1 = x_center - (w / 2)
                 y1 = y_center - (h / 2)
 
-                boxes.append([float(x1), float(y1), float(w), float(h)]) # Pakai format opencv [x,y,w,h]
+                boxes.append(
+                    [float(x1), float(y1), float(w), float(h)]
+                )  # Pakai format opencv [x,y,w,h]
                 scores.append(float(confidence))
                 class_ids.append(class_id)
 
-        # NMS untuk membuang duplikat tumpang-tindih (karena kita load v8 bukan export end2end nms-free)
+        # NMS untuk membuang duplikat tumpang-tindih (model v8, bukan export nms-free)
         indices = cv2.dnn.NMSBoxes(boxes, scores, conf_threshold, 0.45)
 
         detections = []
@@ -179,10 +184,8 @@ class YOLOONNXDetector(BaseDetector):
 
                 # Skip invalid box
                 if x2 > x1 and y2 > y1:
-                    detections.append(Detection(
-                        bbox=(x1, y1, x2, y2),
-                        class_name=class_name,
-                        confidence=score
-                    ))
+                    detections.append(
+                        Detection(bbox=(x1, y1, x2, y2), class_name=class_name, confidence=score)
+                    )
 
         return detections

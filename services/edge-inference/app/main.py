@@ -3,6 +3,7 @@
 Pipeline: baca video -> deteksi (YOLO26 ONNX) -> tracking -> EVENT EMITTER.
 Video dummy didapat dari data/videos/mining_sample.mp4.
 """
+
 import argparse
 import json
 import os
@@ -82,7 +83,7 @@ def run_ppe_on_persons(
                     frame=frame,
                     person_track_id=person_track_id,
                     violation_type=v_type,
-                    confidence=d.confidence
+                    confidence=d.confidence,
                 )
 
     return checked
@@ -113,9 +114,7 @@ def run_phase_classification(
                 trk["track_id"], trk["bbox"], timestamp_sec, frame, truck_bboxes
             )
         else:
-            phase = classifier.classify(
-                trk["track_id"], trk["bbox"], timestamp_sec, truck_bboxes
-            )
+            phase = classifier.classify(trk["track_id"], trk["bbox"], timestamp_sec, truck_bboxes)
             conf = 1.0
 
         emitter.emit_phase_change(unit_id, phase, confidence=conf)
@@ -199,7 +198,9 @@ def process_video(
     frame_skip = 1
     if fps > 30:
         frame_skip = int(fps // 15)  # Misal 60 FPS -> proses 1 dari tiap 4 frame
-        print(f"Video high framerate ({fps} FPS). Frame_skip diatur ke: {frame_skip} untuk optimasi.")
+        print(
+            f"Video high framerate ({fps} FPS). Frame_skip diatur ke: {frame_skip} untuk optimasi."
+        )
 
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     frame_idx = 0
@@ -243,7 +244,9 @@ def process_video(
 
         # C2. PPE check pada crop tiap person (model terpisah). Emit violation + snapshot.
         if ppe_detector is not None and frame_idx % ppe_interval_frames == 0:
-            ppe_check_count += run_ppe_on_persons(ppe_detector, emitter, frame, active_tracks, timestamp_sec)
+            ppe_check_count += run_ppe_on_persons(
+                ppe_detector, emitter, frame, active_tracks, timestamp_sec
+            )
 
         # C3. Phase classification tiap ekskavator. Emit phase_started/ended.
         if phase_classifier is not None:
@@ -256,7 +259,11 @@ def process_video(
         if processed_frames % 50 == 0:
             elapsed = time.time() - start_time
             current_fps = processed_frames / elapsed
-            print(f"Progress: Frame Asli {frame_idx}/{total_frames} | Waktu Video {timestamp_sec:.1f}s | Speed: {current_fps:.1f} FPS-proses - Aktif: {len(active_tracks)}")
+            print(
+                f"Progress: Frame Asli {frame_idx}/{total_frames} | Waktu Video "
+                f"{timestamp_sec:.1f}s | Speed: {current_fps:.1f} FPS-proses - Aktif: "
+                f"{len(active_tracks)}"
+            )
 
         if progress_callback and frame_idx % (frame_skip * 5) == 0:
             progress_callback(frame_idx, total_frames, time.time() - start_time)
@@ -276,12 +283,24 @@ def process_video(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Edge Inference Pipeline")
-    parser.add_argument("--video", type=str, default="/app/videos/mining_sample.mp4", help="Path to input video")
-    parser.add_argument("--model", type=str, default="/app/models/yolo26_mining.onnx", help="Path to ONNX model")
-    parser.add_argument("--zones", type=str, default="/app/config/zones.json", help="Path config zone")
-    parser.add_argument("--ppe-model", type=str, default=None, help="Path to PPE ONNX model (opsional)")
-    parser.add_argument("--phase-rules", type=str, default=None, help="Path to phase_rules.yaml (opsional)")
-    parser.add_argument("--excavator-model", type=str, default=None, help="Path to Excavator ONNX model (opsional)")
+    parser.add_argument(
+        "--video", type=str, default="/app/videos/mining_sample.mp4", help="Path to input video"
+    )
+    parser.add_argument(
+        "--model", type=str, default="/app/models/yolo26_mining.onnx", help="Path to ONNX model"
+    )
+    parser.add_argument(
+        "--zones", type=str, default="/app/config/zones.json", help="Path config zone"
+    )
+    parser.add_argument(
+        "--ppe-model", type=str, default=None, help="Path to PPE ONNX model (opsional)"
+    )
+    parser.add_argument(
+        "--phase-rules", type=str, default=None, help="Path to phase_rules.yaml (opsional)"
+    )
+    parser.add_argument(
+        "--excavator-model", type=str, default=None, help="Path to Excavator ONNX model (opsional)"
+    )
     parser.add_argument(
         "--phase-model",
         type=str,
@@ -311,9 +330,15 @@ def main() -> None:
         phase_model_path = None
 
     process_video(
-        args.video, model_path, args.zones,
-        ppe_model_path, phase_rules_path, excavator_model_path, phase_model_path
+        args.video,
+        model_path,
+        args.zones,
+        ppe_model_path,
+        phase_rules_path,
+        excavator_model_path,
+        phase_model_path,
     )
+
 
 if __name__ == "__main__":
     main()

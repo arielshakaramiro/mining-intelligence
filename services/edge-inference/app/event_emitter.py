@@ -5,13 +5,14 @@ Jika offline, data tertahan di buffer lokal Edge.
 
 Minggu 5: Ditambahkan emit_ppe_violation() dengan cooldown dan snapshot.
 """
+
 import datetime
 import os
-import requests
 from typing import Any
 
 import cv2
 import numpy as np
+import requests
 
 from .tracker import TrackedObjectDict
 
@@ -44,9 +45,11 @@ class EventEmitter:
         # Pastikan folder snapshot ada
         os.makedirs(SNAPSHOT_DIR, exist_ok=True)
 
-    def _create_event(self, event_type: str, unit_id: str, zone_id: str | None = None, payload: dict | None = None) -> None:
+    def _create_event(
+        self, event_type: str, unit_id: str, zone_id: str | None = None, payload: dict | None = None
+    ) -> None:
         """Buat satu event standar dan masukkan ke buffer."""
-        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        now_iso = datetime.datetime.now(datetime.UTC).isoformat()
 
         event = {
             "ts": now_iso,
@@ -54,7 +57,7 @@ class EventEmitter:
             "event_type": event_type,
             "unit_id": unit_id,
             "zone_id": zone_id,
-            "payload": payload or {}
+            "payload": payload or {},
         }
         self.buffer.append(event)
         print(f"[EVENT] {event_type} - Unit: {unit_id} - Zone: {zone_id}")
@@ -65,13 +68,13 @@ class EventEmitter:
         last = self._violation_cooldown.get(key)
         if last is None:
             return False
-        now = datetime.datetime.now(datetime.timezone.utc)
+        now = datetime.datetime.now(datetime.UTC)
         elapsed = (now - last).total_seconds()
         return elapsed < COOLDOWN_S
 
     def _save_snapshot(self, frame: np.ndarray, person_track_id: str, violation_type: str) -> str:
         """Simpan snapshot frame sebagai bukti pelanggaran. Return path relatif."""
-        ts_str = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S")
+        ts_str = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%S")
         filename = f"{ts_str}_{person_track_id}_{violation_type}.jpg"
         filepath = os.path.join(SNAPSHOT_DIR, filename)
         cv2.imwrite(filepath, frame)
@@ -111,14 +114,17 @@ class EventEmitter:
                 "person_track_id": person_track_id,
                 "snapshot": snapshot_filename,
                 "confidence": round(confidence, 3),
-            }
+            },
         )
 
         # Update cooldown state
         key = (person_track_id, violation_type)
-        self._violation_cooldown[key] = datetime.datetime.now(datetime.timezone.utc)
+        self._violation_cooldown[key] = datetime.datetime.now(datetime.UTC)
 
-        print(f"  🚨 [VIOLATION] {violation_type} - {person_track_id} (conf: {confidence:.2f}) -> snapshot: {snapshot_filename}")
+        print(
+            f"  🚨 [VIOLATION] {violation_type} - {person_track_id} (conf: {confidence:.2f}) "
+            f"-> snapshot: {snapshot_filename}"
+        )
         return True
 
     def emit_phase_change(self, unit_id: str, new_phase: str, confidence: float = 1.0) -> bool:
@@ -133,22 +139,20 @@ class EventEmitter:
 
         # Tutup fase sebelumnya
         if prev_phase is not None:
-            self._create_event(
-                "phase_ended",
-                unit_id,
-                payload={"phase": prev_phase}
-            )
+            self._create_event("phase_ended", unit_id, payload={"phase": prev_phase})
 
         # Buka fase baru
         self._create_event(
             "phase_started",
             unit_id,
-            payload={"phase": new_phase, "confidence": round(confidence, 3)}
+            payload={"phase": new_phase, "confidence": round(confidence, 3)},
         )
         self._current_phase[unit_id] = new_phase
         return True
 
-    def process_frame_tracks(self, tracks: list[TrackedObjectDict], zones: list[dict[str, Any]]) -> None:
+    def process_frame_tracks(
+        self, tracks: list[TrackedObjectDict], zones: list[dict[str, Any]]
+    ) -> None:
         """Analisis frame saat ini dan perhatikan jika ada event (start/lost/zone)."""
         current_track_ids = set([t["track_id"] for t in tracks])
 
@@ -158,7 +162,9 @@ class EventEmitter:
             tid = track["track_id"]
             if tid in new_tracks:
                 uid = f"{track['class_name']}-{tid}"
-                self._create_event("track_started", uid, payload={"class_name": track["class_name"]})
+                self._create_event(
+                    "track_started", uid, payload={"class_name": track["class_name"]}
+                )
                 self.active_tracks.add(tid)
 
         # 2. Deteksi Lost Tracks (track_lost)

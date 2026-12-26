@@ -5,15 +5,20 @@ dioptimalkan (WAL Mode) untuk mendukung konkurensi (multi-writer)
 tanpa mengorbankan portabilitas "Zero-Config" Edge Server.
 Sesuai dengan prinsip "Boring technology wins" di docs/maintenance.md.
 """
+
 import os
-import sqlite3
-from typing import Generator
 
 # DB_PATH dari environment variable atau fallback ke default local dev
 # Gunakan relative path local jika berjalan di luar docker (bukan /app/...)
 import pathlib
-default_db_path = str(pathlib.Path(__file__).parent.parent.parent.parent / "data" / "db" / "minetrack.db")
+import sqlite3
+from collections.abc import Generator
+
+default_db_path = str(
+    pathlib.Path(__file__).parent.parent.parent.parent / "data" / "db" / "minetrack.db"
+)
 DB_PATH = os.environ.get("DB_PATH", default_db_path)
+
 
 def _enable_wal_mode(conn: sqlite3.Connection) -> None:
     """Mengaktifkan optimasi performa SQLite untuk produksi (Edge Server).
@@ -25,9 +30,10 @@ def _enable_wal_mode(conn: sqlite3.Connection) -> None:
     cursor = conn.cursor()
     cursor.execute("PRAGMA journal_mode=WAL;")
     cursor.execute("PRAGMA synchronous=NORMAL;")
-    cursor.execute("PRAGMA cache_size=-64000;") # 64MB cache
+    cursor.execute("PRAGMA cache_size=-64000;")  # 64MB cache
     cursor.execute("PRAGMA temp_store=MEMORY;")
     cursor.close()
+
 
 def get_db() -> Generator[sqlite3.Connection, None, None]:
     """Dependency generator untuk koneksi DB per request."""
@@ -42,6 +48,7 @@ def get_db() -> Generator[sqlite3.Connection, None, None]:
         yield conn
     finally:
         conn.close()
+
 
 def init_db() -> None:
     """Buat tabel jika belum ada (sesuai docs/dokumentasi_teknis.md §3)."""
@@ -116,6 +123,7 @@ def init_db() -> None:
     conn.commit()
     conn.close()
     print(f"Database initialized at {DB_PATH} with WAL optimization")
+
 
 if __name__ == "__main__":
     init_db()

@@ -14,6 +14,7 @@ CATATAN KEJUJURAN: input classifier ini adalah track ekskavator. Model deteksi
 ekskavator asli (hasil fine-tune) adalah pekerjaan pasca-v1.0; mesin klasifikasi
 ini sudah siap & teruji sehingga tinggal dicolok begitu model tersebut ada.
 """
+
 from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
@@ -54,6 +55,7 @@ def iou(a: BBox, b: BBox) -> float:
 @dataclass
 class _TrackState:
     """State per track ekskavator untuk smoothing & durasi fase."""
+
     prev_centroid: tuple[float, float] | None = None
     prev_aspect: float | None = None
     centroid_deltas: deque = field(default_factory=lambda: deque(maxlen=5))
@@ -65,7 +67,7 @@ class PhaseClassifier:
     """Klasifikasi fase ekskavator berbasis aturan (config-driven)."""
 
     def __init__(self, rules_path: str) -> None:
-        with open(rules_path, "r") as f:
+        with open(rules_path) as f:
             self.rules: dict[str, Any] = yaml.safe_load(f)
 
         window = int(self.rules.get("general", {}).get("smoothing_window", 5))
@@ -144,13 +146,17 @@ class PhaseClassifier:
                 return "dumping"
 
         # 2. SWING — gerakan cepat + perubahan aspect ratio (arm berputar)
-        if (avg_delta >= r["swing"]["min_centroid_delta_px"]
-                or aspect_delta >= r["swing"]["min_aspect_ratio_delta"]):
+        if (
+            avg_delta >= r["swing"]["min_centroid_delta_px"]
+            or aspect_delta >= r["swing"]["min_aspect_ratio_delta"]
+        ):
             return "swing"
 
         # 3. DIGGING — gerakan kecil terkendali (arm naik-turun di tempat)
-        if (avg_delta >= r["digging"]["min_centroid_delta_px"]
-                and avg_delta < r["digging"]["max_centroid_delta_px"]):
+        if (
+            avg_delta >= r["digging"]["min_centroid_delta_px"]
+            and avg_delta < r["digging"]["max_centroid_delta_px"]
+        ):
             return "digging"
 
         # 4. IDLE — nyaris diam

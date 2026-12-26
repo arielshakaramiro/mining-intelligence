@@ -18,6 +18,7 @@ Catatan pemakaian: model ini dijalankan pada CROP area person (bukan full frame)
 sesuai desain pipeline — vehicle detector menemukan person, lalu crop-nya
 diumpankan ke sini.
 """
+
 from typing import Any
 
 import cv2
@@ -47,7 +48,11 @@ class PPEDetector(BaseDetector):
 
     # Kelas yang relevan untuk F4 (helm & rompi saja). Mask, cone, machinery diabaikan.
     RELEVANT_CLASSES = {
-        "hardhat", "no_hardhat", "safety_vest", "no_safety_vest", "person",
+        "hardhat",
+        "no_hardhat",
+        "safety_vest",
+        "no_safety_vest",
+        "person",
     }
 
     # Kelas yang menandakan PELANGGARAN (dipakai penuh di Minggu 5).
@@ -120,7 +125,9 @@ class PPEDetector(BaseDetector):
 
         top, bottom = int(round(dh - 0.1)), int(round(dh + 0.1))
         left, right = int(round(dw - 0.1)), int(round(dw + 0.1))
-        img = cv2.copyMakeBorder(img, top, bottom, left, right, cv2.BORDER_CONSTANT, value=(114, 114, 114))
+        img = cv2.copyMakeBorder(
+            img, top, bottom, left, right, cv2.BORDER_CONSTANT, value=(114, 114, 114)
+        )
 
         img = img[:, :, ::-1].transpose(2, 0, 1)  # BGR->RGB, HWC->CHW
         img = np.ascontiguousarray(img)
@@ -182,10 +189,12 @@ class PPEDetector(BaseDetector):
                 y2 = max(0.0, min(y2, float(orig_h)))
 
                 if x2 > x1 and y2 > y1:
-                    detections.append(Detection(
-                        bbox=(x1, y1, x2, y2),
-                        class_name=class_name,
-                        confidence=score,
-                    ))
+                    detections.append(
+                        Detection(
+                            bbox=(x1, y1, x2, y2),
+                            class_name=class_name,
+                            confidence=score,
+                        )
+                    )
 
         return detections

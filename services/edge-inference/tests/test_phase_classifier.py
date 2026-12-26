@@ -6,15 +6,13 @@ kasat mata" (verifikasi manual atas logika, bukan metrik akurasi model).
 
 Menjalankan: pytest services/edge-inference/tests/
 """
+
 import os
 
 import pytest
-
 from app.phase_classifier import PhaseClassifier, iou
 
-RULES_PATH = os.path.join(
-    os.path.dirname(__file__), "..", "..", "..", "config", "phase_rules.yaml"
-)
+RULES_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "..", "config", "phase_rules.yaml")
 
 
 @pytest.fixture
@@ -46,9 +44,7 @@ def test_dumping_when_overlap_truck(classifier: PhaseClassifier):
     """Ekskavator overlap dengan truk -> dumping (prioritas tertinggi)."""
     exc = (100.0, 100.0, 200.0, 200.0)
     truck = (150.0, 120.0, 260.0, 220.0)  # overlap signifikan
-    phase = classifier.classify(
-        track_id=2, exc_bbox=exc, timestamp_sec=1.0, truck_bboxes=[truck]
-    )
+    phase = classifier.classify(track_id=2, exc_bbox=exc, timestamp_sec=1.0, truck_bboxes=[truck])
     assert phase == "dumping"
 
 
