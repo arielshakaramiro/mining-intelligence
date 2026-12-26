@@ -56,7 +56,9 @@ services:
       - api
       - ollama
     volumes:
-      - ./data/db:/app/db:ro   # read-only mount — guardrail level filesystem
+      # Tidak di-mount :ro karena SQLite mode WAL perlu menulis file -shm saat membaca.
+      # Guardrail tulis tetap di koneksi (mode=ro) dan whitelist tabel.
+      - ./data/db:/app/db
     env_file: .env
 
   # Local LLM Server (Fase 3: Offline-First Sungguhan).

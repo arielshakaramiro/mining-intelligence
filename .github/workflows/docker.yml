@@ -39,5 +39,17 @@ jobs:
       - name: BI agent sees the same database
         run: |
           docker compose --profile bi run --rm --no-deps bi-agent python -c "import sqlite3; c=sqlite3.connect('file:/app/db/minetrack.db?mode=ro', uri=True); n=c.execute('select count(*) from events').fetchone()[0]; print(n, 'events'); assert n"
+      - name: BI agent connection cannot write
+        run: |
+          docker compose --profile bi run --rm --no-deps bi-agent python -c "
+          import sqlite3
+          c = sqlite3.connect('file:/app/db/minetrack.db?mode=ro', uri=True)
+          try:
+              c.execute('delete from events')
+          except sqlite3.OperationalError as e:
+              print('write refused:', e)
+          else:
+              raise SystemExit('write was allowed')
+          "
       - if: failure()
         run: docker compose --profile bi logs --tail 80
