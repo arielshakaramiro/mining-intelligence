@@ -27,6 +27,7 @@ jobs:
           cp demo/web/public/models/excavator.onnx models/
           url=$(node -e "import('./demo/web/src/footage.js').then(m=>console.log(m.FOOTAGE[0].src))")
           curl -fsSL -A "minetrack-ci (github.com/arielshakaramiro/mining-intelligence)" "$url" -o data/videos/source.webm
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
           ffmpeg -loglevel error -t 8 -i data/videos/source.webm -an -c:v libx264 data/videos/mining_sample.mp4
           docker compose run --rm -e MODEL_PATH=/app/models/excavator.onnx edge-inference
       - name: Events reached the database
