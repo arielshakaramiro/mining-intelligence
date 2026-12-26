@@ -1,0 +1,40 @@
+name: Docker pipeline
+
+on:
+  push:
+    branches: [master]
+    paths: ["services/**", "docker-compose.yml", "config/**", ".github/workflows/docker.yml"]
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose --profile bi build api dashboard edge-inference bi-agent
+      - name: Start API and dashboard
+        run: |
+          docker compose up -d --wait api
+          docker compose up -d --no-deps dashboard
+          curl -fsS http://localhost:8000/health
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000 >/dev/null && break; sleep 3; done
+          curl -fsS http://localhost:3000 >/dev/null
+      - name: Run the edge pipeline on a public sample clip
+        run: |
+          mkdir -p models data/videos
+          # Model web dipakai sebagai detektor, hanya untuk menguji sambungan antar-service.
+          cp demo/web/public/models/excavator.onnx models/
+          url=$(grep -o "https://upload.wikimedia.org[^'\"]*" demo/web/src/footage.js | head -1)
+          curl -fsSL -A "minetrack-ci (github.com/arielshakaramiro/mining-intelligence)" "$url" -o data/videos/source.webm
+          ffmpeg -loglevel error -t 8 -i data/videos/source.webm -an -c:v libx264 data/videos/mining_sample.mp4
+          docker compose run --rm -e MODEL_PATH=/app/models/excavator.onnx edge-inference
+      - name: Events reached the database
+        run: |
+          curl -fsS http://localhost:8000/events > events.json
+          python3 -c "import json; e=json.load(open('events.json')); print(len(e), 'events'); assert e"
+      - name: BI agent sees the same database
+        run: |
+          docker compose --profile bi run --rm --no-deps bi-agent python -c "import sqlite3; c=sqlite3.connect('file:/app/db/minetrack.db?mode=ro', uri=True); n=c.execute('select count(*) from events').fetchone()[0]; print(n, 'events'); assert n"
+      - if: failure()
+        run: docker compose --profile bi logs --tail 80

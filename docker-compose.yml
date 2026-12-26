@@ -11,17 +11,29 @@ services:
       - ./data/videos:/app/videos
       - ./data/output:/app/output
       - ./models:/app/models
+      - ./config:/app/config:ro
     env_file: .env
+    environment:
+      - API_BASE_URL=http://api:8000
+      - SNAPSHOT_DIR=/app/output/snapshots
+    depends_on:
+      api:
+        condition: service_healthy
 
   api:
     build: ./services/api
     ports:
       - "8000:8000"
-    depends_on:
-      - edge-inference
     volumes:
-      - ./data:/app/data
+      # Di dalam container, API membaca /data (lihat path di services/api/app/main.py).
+      - ./data:/data
     env_file: .env
+    environment:
+      - DB_PATH=/data/db/minetrack.db
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      retries: 12
 
   dashboard:
     build: ./services/dashboard
