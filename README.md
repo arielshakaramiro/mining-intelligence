@@ -3,7 +3,7 @@
 <img src="docs/readme/header.svg" width="100%" alt="MineTrack AI: see the equipment, time every cycle, ask your data">
 
 <p>
-  <a href="https://cdn.jsdelivr.net/gh/arielshakaramiro/mining-intelligence@043034f7862a163920bd57b90302ae3de80d2580/docs/media/minetrack-demo.mp4"><img src="docs/readme/button-demo.svg" height="48" alt="Watch the demo (0:48)"></a>&nbsp;&nbsp;
+  <a href="https://cdn.jsdelivr.net/gh/arielshakaramiro/mining-intelligence@e23b4290a6f5a749b0d9b1d16bd2f1dee5d709c4/docs/media/minetrack-demo.mp4"><img src="docs/readme/button-demo.svg" height="48" alt="Watch the demo (0:48)"></a>&nbsp;&nbsp;
   <a href="https://minetrack-replay.vercel.app"><img src="docs/readme/button-live.svg" height="48" alt="Open the live demo"></a>
 </p>
 
@@ -18,7 +18,7 @@
 
 <br>
 
-<a href="https://cdn.jsdelivr.net/gh/arielshakaramiro/mining-intelligence@043034f7862a163920bd57b90302ae3de80d2580/docs/media/minetrack-demo.mp4"><img src="docs/readme/demo-loop.webp" width="100%" alt="Animated preview of MineTrack AI: equipment detection, cycle times and a question answered from the data"></a>
+<a href="https://cdn.jsdelivr.net/gh/arielshakaramiro/mining-intelligence@e23b4290a6f5a749b0d9b1d16bd2f1dee5d709c4/docs/media/minetrack-demo.mp4"><img src="docs/readme/demo-loop.webp" width="100%" alt="Animated preview of MineTrack AI: equipment detection, a cursor moving through the dashboard and a question answered in the chat"></a>
 
 <p align="center"><sub>Silent preview. Click it, or the demo button, to watch with sound. Shift data is simulated. Sample footage: KEmel49, R a mueller (<a href="https://commons.wikimedia.org">Wikimedia Commons</a>, CC BY-SA 4.0); boxes and labels added by the model.</sub></p>
 

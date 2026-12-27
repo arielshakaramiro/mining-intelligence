@@ -709,5 +709,5 @@
 - `docs/PRD.md` dan `docs/Arsitektur.md` masih menyebut ByteTrack sebagai desain awal.
 
 ## [2026-12-27] — Video demo baru dan README
-- Video demo diganti: 48 detik, 1080p 30 fps, motion graphic dengan sound design sintetis. Deteksi memakai tangkapan layar output asli dari demo production; data shift simulasi.
+- Video demo diganti: 48 detik, 1080p 30 fps, motion graphic dengan sound design sintetis, lalu direvisi: rekaman aplikasi dengan kursor dan chat (jawaban chat direkam dari demo production). Deteksi memakai tangkapan layar output asli dari demo production; data shift simulasi.
 - README ditulis ulang dalam bahasa Inggris (header, tombol, pratinjau, kartu fitur). GIF lama dihapus.
