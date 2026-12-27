@@ -92,8 +92,8 @@
 
 ### Minggu 12 — Polish & rilis
 - [x] Deploy demo: API di Railway, dashboard di Vercel (sesuai `docs/deployment.md`) _(Vercel saja, tanpa Railway)_
-- [x] README final + arsitektur diagram + 3 GIF demo
-- [x] Video demo 2–3 menit (alur cerita: masalah tambang → solusi → demo tiap modul) _(±2 menit, bisu dengan teks; `docs/media/`)_
+- [x] README final + arsitektur diagram + pratinjau animasi demo (`docs/readme/`)
+- [x] Video demo 2–3 menit (alur cerita: masalah tambang → solusi → demo tiap modul) _(48 detik dengan sound design, lebih pendek dari target; `docs/media/`)_
 - [x] Tulisan LinkedIn (bisa seri 3 post: safety, cycle time, BI agent) _(draf di `posting_linkedin.md`, belum diposting)_
 - **DoD / v1.0:** Link publik bisa dibuka orang lain tanpa bantuan kamu.
 

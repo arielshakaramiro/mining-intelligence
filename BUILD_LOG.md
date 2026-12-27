@@ -707,3 +707,7 @@
 - Upload video dari dashboard tidak jalan di Docker (container `api` tanpa kode edge).
 - LLM lokal (Ollama) di Docker belum diuji.
 - `docs/PRD.md` dan `docs/Arsitektur.md` masih menyebut ByteTrack sebagai desain awal.
+
+## [2026-12-27] — Video demo baru dan README
+- Video demo diganti: 48 detik, 1080p 30 fps, motion graphic dengan sound design sintetis. Deteksi memakai tangkapan layar output asli dari demo production; data shift simulasi.
+- README ditulis ulang dalam bahasa Inggris (header, tombol, pratinjau, kartu fitur). GIF lama dihapus.
