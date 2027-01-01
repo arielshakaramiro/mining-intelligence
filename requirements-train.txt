@@ -1,5 +1,5 @@
 # Training only — terpisah dari runtime image (TIDAK masuk image produksi)
-ultralytics==8.4.104
+ultralytics==8.4.265
 torch==2.4.1
 torchvision==0.19.1
 onnx==1.16.2
